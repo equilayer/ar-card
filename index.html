@@ -110,8 +110,7 @@
       height: 68px;
       margin-bottom: 18px;
       filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.35));
-      animation: floatY 3.2s ease-in-out infinite;
-    }
+          }
 
     .splash-wordmark {
       width: min(260px, 72vw);
@@ -279,30 +278,26 @@
       top: 63%;
       left: 26%;
       transform: translate(-50%, -50%);
-      animation: orbitDriftA 4.8s ease-in-out infinite;
-    }
+          }
 
     #pill-book {
       top: 63%;
       left: 74%;
       transform: translate(-50%, -50%);
-      animation: orbitDriftB 5.2s ease-in-out infinite;
-      border-color: rgba(197, 0, 26, 0.7);
+            border-color: rgba(197, 0, 26, 0.7);
     }
 
     #pill-linkedin {
       top: 74%;
       left: 29%;
       transform: translate(-50%, -50%);
-      animation: orbitDriftB 5.6s ease-in-out infinite;
-    }
+          }
 
     #pill-services {
       top: 74%;
       left: 71%;
       transform: translate(-50%, -50%);
-      animation: orbitDriftA 4.4s ease-in-out infinite;
-    }
+          }
 
     @media (max-width: 420px) {
       #pill-call { top: 64%; left: 25%; }
@@ -342,6 +337,19 @@
       margin-top: 3px;
       text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
     }
+
+    
+    .switcher {
+      display: inline-flex; align-items: center; gap: 2px; padding: 4px;
+      border-radius: 999px; background: var(--glass);
+      border: 1px solid var(--glass-border); backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px); pointer-events: auto;
+    }
+    .switcher a {
+      padding: 6px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+      color: rgba(253,246,246,0.72); text-decoration: none; letter-spacing: 0.04em;
+    }
+    .switcher a.active { background: var(--red); color: var(--cream); }
 
     /* Subtle tracking hint banner */
     #hint-banner {
@@ -517,17 +525,18 @@
 
   <!-- Minimal Top HUD -->
   <div id="hud-top">
-    <div class="hud-brand">
-      <img src="./assets/equilayer-icon_reverse-cream_transparent.svg" alt="Equilayer" />
-      <span>EQUILAYER</span>
+    <div class="switcher">
+      <a href="./option-a.html">A · Glass</a>
+      <a class="active" href="./option-b.html">B · 3D Logo</a>
+      <a href="./option-c.html">C · Tabs</a>
     </div>
     <button class="mode-pill" id="mode-toggle" title="Switch tracking mode">
       <span class="status-dot" id="status-dot"></span>
-      <span id="mode-label">Free AR</span>
+      <span id="mode-label">Recenter</span>
     </button>
   </div>
 
-  <div id="hint-banner">Drag to rotate · Point at front of card to lock</div>
+  <div id="hint-banner">Steady mode · Drag logo or rotate camera to tilt</div>
 
   <!-- Orbiting Action Pills (Option B) -->
   <div id="orbit-ui">
@@ -780,7 +789,7 @@
 
     // Interactive touch/mouse drag & subtle gyroscope tilt
     let dragging = false, lastX = 0, lastY = 0;
-    let targetRotY = 0, targetRotX = 0.08;
+    let targetRotY = 0, targetRotX = 0;
     let gyroX = 0, gyroY = 0;
 
     canvas.addEventListener("pointerdown", e => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
@@ -800,28 +809,23 @@
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    function animateLogo(t) {
-      const { ring1, ring2, nodes, particles, upperMesh } = logoGroup.userData;
-      logoGroup.position.y = 0.72 + Math.sin(t * 1.6) * 0.09;
-      if (!dragging) targetRotY += 0.0065;
-      logoGroup.rotation.y += (targetRotY + gyroY - logoGroup.rotation.y) * 0.09;
-      logoGroup.rotation.x += (targetRotX + gyroX - logoGroup.rotation.x) * 0.09;
-
-      // Subtle breathing lift on the top red chevron layer ("equi-layer" motion!)
-      upperMesh.position.y = 0.03 + Math.sin(t * 2.2) * 0.03;
-
-      ring1.rotation.z = t * 0.35;
-      ring2.rotation.z = -t * 0.25;
-      particles.rotation.y = t * 0.06;
-
-      nodes.forEach((n, idx) => {
-        const a = n.userData.angle + t * (idx % 2 === 0 ? 0.55 : -0.45);
+    // Place orbital nodes once in crisp balanced static positions
+    (function positionStaticNodes() {
+      const { nodes } = logoGroup.userData;
+      nodes.forEach((n) => {
+        const a = n.userData.angle;
         n.position.set(
           Math.cos(a) * n.userData.radius,
           Math.sin(a * 1.2) * n.userData.tilt,
           Math.sin(a) * n.userData.radius
         );
       });
+    })();
+
+    // STEADY MODE: Moves ONLY when the user drags or rotates the camera/phone
+    function animateLogo() {
+      logoGroup.rotation.y += (targetRotY + gyroY - logoGroup.rotation.y) * 0.14;
+      logoGroup.rotation.x += (targetRotX + gyroX - logoGroup.rotation.x) * 0.14;
     }
 
     const clock = new THREE.Clock();
@@ -854,7 +858,7 @@
         videoEl.srcObject = stream;
         await videoEl.play();
         videoEl.classList.add("active");
-        modeLabel.textContent = "Hybrid AR";
+        modeLabel.textContent = "Recenter";
       } catch (err) {
         modeLabel.textContent = "3D Preview";
         hintBanner.textContent = "Camera blocked — showing interactive 3D preview";
@@ -865,12 +869,14 @@
       if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
         try { await DeviceOrientationEvent.requestPermission(); } catch (_) {}
       }
+      let baseG = null, baseB = null;
       window.addEventListener("deviceorientation", e => {
-        if (e.gamma !== null && e.beta !== null) {
-          gyroY = THREE.MathUtils.clamp((e.gamma / 45) * 0.35, -0.35, 0.35);
-          gyroX = THREE.MathUtils.clamp(((e.beta - 50) / 45) * 0.25, -0.25, 0.25);
-        }
+        if (e.gamma === null || e.beta === null) return;
+        if (baseG === null) { baseG = e.gamma; baseB = e.beta; }
+        gyroY = THREE.MathUtils.clamp(((e.gamma - baseG) / 40) * 0.45, -0.45, 0.45);
+        gyroX = THREE.MathUtils.clamp((-(e.beta - baseB) / 40) * 0.32, -0.32, 0.32);
       });
+      window.__resetGyroBase = () => { baseG = null; baseB = null; gyroX = 0; gyroY = 0; };
     }
 
     async function checkMindTargetExists() {
@@ -899,13 +905,13 @@
         const hasMind = await checkMindTargetExists();
         if (hasMind) {
           mindActive = true;
-          modeLabel.textContent = "Card Lock Ready";
+          modeLabel.textContent = "Recenter";
           statusDot.classList.remove("searching");
           hintBanner.textContent = "Card-anchored target loaded · Drag or tilt to explore";
         } else {
           statusDot.classList.remove("searching");
-          modeLabel.textContent = "Live Camera AR";
-          hintBanner.textContent = "Drag 3D logo to rotate · Tap pills below to connect";
+          modeLabel.textContent = "Recenter";
+          hintBanner.textContent = "Steady mode · Drag logo or rotate camera to tilt";
         }
       }
     });
@@ -913,7 +919,8 @@
     // Toggle hint text gently on mode tap
     document.getElementById("mode-toggle").addEventListener("click", () => {
       targetRotY = 0;
-      targetRotX = 0.08;
+      targetRotX = 0;
+      if (window.__resetGyroBase) window.__resetGyroBase();
       hintBanner.textContent = "View recentered · Drag to rotate";
     });
   </script>
