@@ -656,7 +656,7 @@
 
       function toShape(pts) {
         const s = new THREE.Shape();
-        const scale = 0.024;
+        const scale = 0.018; //Orbit Size
         pts.forEach(([x, y], i) => {
           // Flip Y to match Three.js coordinate system and center around (60, 60)
           const px = (x - 60) * scale;
@@ -785,6 +785,7 @@
 
     const logoGroup = createEquilayer3DLogo();
     logoGroup.position.set(0, 0.72, 0);
+    logoGroup.scale.setScalar(0.75);
     scene.add(logoGroup);
 
     // Interactive touch/mouse drag & subtle gyroscope tilt
