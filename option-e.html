@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>Equilayer — Option E: Build Your Cloud Stack</title>
+  <meta name="theme-color" content="#002C54" />
+  <link rel="icon" type="image/svg+xml" href="./assets/equilayer-icon_navy_transparent.svg" />
+  <script src="./config.js"></script>
+  <style>
+    :root { --navy:#002C54; --navy-deep:#001830; --red:#C5001A; --cream:#FDF6F6; }
+    * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+    html,body { width:100%; height:100%; overflow:hidden; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif; background:var(--navy-deep); color:var(--cream); touch-action:none; }
+    #ambient-bg { position:fixed; inset:0; z-index:0; background:radial-gradient(circle at 80% 18%,rgba(197,0,26,0.2),transparent 42%),linear-gradient(160deg,#001930,#002C54 55%,#001528); }
+    #camera-video { position:fixed; inset:0; width:100%; height:100%; object-fit:cover; z-index:1; opacity:0; transition:opacity .4s; }
+    #camera-video.active { opacity:1; }
+
+    #splash { position:fixed; inset:0; z-index:40; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:28px; text-align:center; background:linear-gradient(170deg,#002C54,#001830); transition:opacity .35s,visibility .35s; }
+    #splash.hidden { opacity:0; visibility:hidden; pointer-events:none; }
+    .splash-logo { width:60px; height:60px; margin-bottom:14px; }
+    .splash-sub { font-size:12px; letter-spacing:.18em; text-transform:uppercase; color:rgba(253,246,246,.8); margin-bottom:10px; }
+    .splash-desc { max-width:300px; font-size:13.5px; line-height:1.5; color:rgba(253,246,246,.7); margin-bottom:24px; }
+    .btn-primary { background:var(--red); color:var(--cream); border:none; padding:14px 26px; border-radius:999px; font-size:14.5px; font-weight:650; cursor:pointer; box-shadow:0 10px 26px rgba(197,0,26,.4); }
+
+    #hud-top { position:fixed; top:max(14px,env(safe-area-inset-top)); left:14px; right:14px; z-index:25; display:flex; justify-content:space-between; align-items:center; opacity:0; transition:opacity .3s; }
+    #hud-top.visible { opacity:1; }
+    .switcher { display:inline-flex; gap:2px; padding:4px; border-radius:999px; background:rgba(0,24,48,.74); border:1px solid rgba(253,246,246,.22); backdrop-filter:blur(12px); }
+    .switcher a { padding:5px 9px; border-radius:999px; font-size:11px; font-weight:700; color:rgba(253,246,246,.72); text-decoration:none; }
+    .switcher a.active { background:var(--red); color:var(--cream); }
+
+    #stage { position:fixed; inset:0; z-index:10; display:flex; align-items:center; justify-content:center; padding:16px; opacity:0; transition:opacity .4s; }
+    #stage.visible { opacity:1; }
+
+    #builder-card {
+      width:min(368px,94vw); padding:20px 18px; border-radius:26px;
+      background:rgba(0,28,56,.68); border:1px solid rgba(253,246,246,.28);
+      backdrop-filter:blur(22px); -webkit-backdrop-filter:blur(22px);
+      box-shadow:0 24px 56px rgba(0,10,24,.5);
+    }
+
+    .top-line { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+    .top-line img { width:116px; }
+    .top-line span { font-size:10px; font-weight:700; letter-spacing:.12em; padding:3px 9px; border-radius:99px; background:rgba(197,0,26,.28); border:1px solid rgba(197,0,26,.7); }
+    h1 { font-size:15.5px; margin-bottom:4px; }
+    .lead { font-size:12px; color:rgba(253,246,246,.72); margin-bottom:12px; }
+
+    /* Visual Stacked Layer Tower (reacts immediately as user toggles) */
+    #stack-visual {
+      height:92px; border-radius:16px; background:rgba(0,16,32,.52);
+      border:1px solid rgba(253,246,246,.14); margin-bottom:12px;
+      display:flex; flex-direction:column-reverse; align-items:center; justify-content:flex-start;
+      padding:10px; gap:5px; overflow:hidden;
+    }
+    .stack-empty { font-size:11.5px; color:rgba(253,246,246,.46); margin:auto; }
+    .stack-block {
+      width:78%; padding:4px 10px; border-radius:7px; text-align:center;
+      font-size:10.5px; font-weight:700; letter-spacing:.04em;
+      background:linear-gradient(90deg,#003c73,#005299); border:1px solid rgba(253,246,246,.32);
+      box-shadow:0 4px 10px rgba(0,0,0,.35);
+    }
+    .stack-block.red { background:linear-gradient(90deg,#9b0014,#C5001A); }
+
+    .chips { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; }
+    .chip {
+      padding:10px 10px; border-radius:12px; font-size:11.8px; font-weight:600;
+      background:rgba(253,246,246,.07); border:1px solid rgba(253,246,246,.18);
+      color:var(--cream); text-align:left; cursor:pointer;
+      transition:background .16s, border-color .16s;
+    }
+    .chip.selected { background:rgba(197,0,26,.28); border-color:rgba(197,0,26,.9); }
+
+    #blueprint {
+      padding:11px 12px; border-radius:13px; background:rgba(253,246,246,.07);
+      border:1px solid rgba(253,246,246,.16); font-size:11.8px; line-height:1.45;
+      color:rgba(253,246,246,.86); margin-bottom:12px; min-height:54px;
+    }
+
+    .send-btn {
+      display:block; width:100%; text-align:center; padding:12px; border-radius:12px;
+      background:var(--red); color:var(--cream); text-decoration:none; font-size:13px; font-weight:700;
+      opacity:.5; pointer-events:none; transition:opacity .2s;
+    }
+    .send-btn.ready { opacity:1; pointer-events:auto; }
+  </style>
+</head>
+<body>
+  <div id="ambient-bg"></div>
+  <video id="camera-video" autoplay playsinline muted></video>
+
+  <div id="splash">
+    <img class="splash-logo" src="./assets/equilayer-icon_reverse-cream_transparent.svg" alt="Equilayer" />
+    <div class="splash-sub">Demo E · Build Your Stack</div>
+    <p class="splash-desc">Tap your business goals to stack your custom Equilayer architecture blueprint in seconds.</p>
+    <button class="btn-primary" id="btn-launch">Start Building</button>
+  </div>
+
+  <div id="hud-top">
+    <div class="switcher">
+      <a href="./option-a.html">A</a>
+      <a href="./option-b.html">B</a>
+      <a href="./option-c.html">C</a>
+      <a href="./option-d.html">D</a>
+      <a class="active" href="./option-e.html">E</a>
+      <a href="./option-f.html">F</a>
+    </div>
+  </div>
+
+  <div id="stage">
+    <div id="builder-card">
+      <div class="top-line">
+        <img src="./assets/equilayer-logo_reverse-cream_transparent.svg" alt="Equilayer" />
+        <span>PLAYGROUND</span>
+      </div>
+      <h1>Stack Your Solution</h1>
+      <p class="lead">Select 1–4 challenges to assemble your tailored blueprint:</p>
+
+      <div id="stack-visual"><div class="stack-empty">Tap options below to add layers ↑</div></div>
+
+      <div class="chips" id="chips">
+        <button class="chip" data-key="CRM Setup" data-rec="Salesforce Implementation">📈 Grow Sales Pipeline</button>
+        <button class="chip" data-key="Disconnected Tools" data-rec="API &amp; Tool Integrations">🔗 Connect Siloed Apps</button>
+        <button class="chip" data-key="Manual Ops" data-rec="Custom Automation &amp; Flows">⚡ Cut Manual Work</button>
+        <button class="chip" data-key="Custom Web App" data-rec="Full-Stack Engineering">💻 Launch Web Product</button>
+      </div>
+
+      <div id="blueprint">Pick at least one goal above to generate your Equilayer stack recommendation.</div>
+      <a id="send-btn" class="send-btn" href="#" target="_blank" rel="noopener">Send My Blueprint ↗</a>
+    </div>
+  </div>
+
+  <script>
+    const CFG = window.EQUILAYER_CONFIG;
+    const selected = new Map();
+    const stackVisual = document.getElementById("stack-visual");
+    const blueprint = document.getElementById("blueprint");
+    const sendBtn = document.getElementById("send-btn");
+
+    function updateUI() {
+      stackVisual.innerHTML = "";
+      if (selected.size === 0) {
+        stackVisual.innerHTML = '<div class="stack-empty">Tap options below to add layers ↑</div>';
+        blueprint.textContent = "Pick at least one goal above to generate your Equilayer stack recommendation.";
+        sendBtn.classList.remove("ready");
+        return;
+      }
+      let i = 0;
+      const recs = [];
+      selected.forEach((rec, key) => {
+        const b = document.createElement("div");
+        b.className = "stack-block" + (i === selected.size - 1 ? " red" : "");
+        b.textContent = rec;
+        stackVisual.appendChild(b);
+        recs.push(rec);
+        i++;
+      });
+      blueprint.innerHTML = `<strong>Your Custom Stack (${selected.size} layer${selected.size>1?'s':''}):</strong> ${recs.join(" + ")}.`;
+      const msg = `Hi Equilayer, I built my AR blueprint: ${recs.join(", ")}. Let's discuss!`;
+      sendBtn.href = CFG.whatsappNumber
+        ? `https://wa.me/${CFG.whatsappNumber}?text=${encodeURIComponent(msg)}`
+        : `mailto:${CFG.email}?subject=${encodeURIComponent("My Equilayer AR Stack Blueprint")}&body=${encodeURIComponent(msg)}`;
+      sendBtn.classList.add("ready");
+    }
+
+    document.querySelectorAll(".chip").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const k = btn.dataset.key;
+        if (selected.has(k)) { selected.delete(k); btn.classList.remove("selected"); }
+        else { selected.set(k, btn.dataset.rec); btn.classList.add("selected"); }
+        updateUI();
+      });
+    });
+
+    document.getElementById("btn-launch").addEventListener("click", async () => {
+      document.getElementById("splash").classList.add("hidden");
+      document.getElementById("hud-top").classList.add("visible");
+      document.getElementById("stage").classList.add("visible");
+      const v = document.getElementById("camera-video");
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        try { v.srcObject = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ ideal:"environment" } }, audio:false }); await v.play(); v.classList.add("active"); } catch (_) {}
+      }
+    });
+  </script>
+</body>
+</html>

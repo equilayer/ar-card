@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>Equilayer — Option F: Hologram Foil &amp; Hotspots</title>
+  <meta name="theme-color" content="#002C54" />
+  <link rel="icon" type="image/svg+xml" href="./assets/equilayer-icon_navy_transparent.svg" />
+  <script src="./config.js"></script>
+  <style>
+    :root { --navy:#002C54; --navy-deep:#001830; --red:#C5001A; --cream:#FDF6F6; }
+    * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+    html,body { width:100%; height:100%; overflow:hidden; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif; background:var(--navy-deep); color:var(--cream); touch-action:none; }
+    #ambient-bg { position:fixed; inset:0; z-index:0; background:linear-gradient(155deg,#00172b,#002C54 55%,#001324); }
+    #camera-video { position:fixed; inset:0; width:100%; height:100%; object-fit:cover; z-index:1; opacity:0; transition:opacity .4s; }
+    #camera-video.active { opacity:1; }
+
+    #splash { position:fixed; inset:0; z-index:40; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:28px; text-align:center; background:linear-gradient(170deg,#002C54,#001830); transition:opacity .35s,visibility .35s; }
+    #splash.hidden { opacity:0; visibility:hidden; pointer-events:none; }
+    .splash-logo { width:60px; height:60px; margin-bottom:14px; }
+    .splash-sub { font-size:12px; letter-spacing:.18em; text-transform:uppercase; color:rgba(253,246,246,.8); margin-bottom:10px; }
+    .splash-desc { max-width:300px; font-size:13.5px; line-height:1.5; color:rgba(253,246,246,.7); margin-bottom:24px; }
+    .btn-primary { background:var(--red); color:var(--cream); border:none; padding:14px 26px; border-radius:999px; font-size:14.5px; font-weight:650; cursor:pointer; box-shadow:0 10px 26px rgba(197,0,26,.4); }
+
+    #hud-top { position:fixed; top:max(14px,env(safe-area-inset-top)); left:14px; right:14px; z-index:25; display:flex; justify-content:space-between; align-items:center; opacity:0; transition:opacity .3s; }
+    #hud-top.visible { opacity:1; }
+    .switcher { display:inline-flex; gap:2px; padding:4px; border-radius:999px; background:rgba(0,24,48,.74); border:1px solid rgba(253,246,246,.22); backdrop-filter:blur(12px); }
+    .switcher a { padding:5px 9px; border-radius:999px; font-size:11px; font-weight:700; color:rgba(253,246,246,.72); text-decoration:none; }
+    .switcher a.active { background:var(--red); color:var(--cream); }
+
+    #stage { position:fixed; inset:0; z-index:10; display:flex; flex-direction:column; align-items:center; justify-content:center; perspective:1100px; padding:16px; gap:14px; opacity:0; transition:opacity .4s; }
+    #stage.visible { opacity:1; }
+
+    /* Luxury Foil Business Card */
+    #foil-card {
+      position:relative; width:min(362px,93vw); aspect-ratio:1.75/1; border-radius:20px;
+      background:#002C54; border:1px solid rgba(253,246,246,.32);
+      box-shadow:0 26px 56px rgba(0,8,20,.6);
+      overflow:hidden; display:flex; flex-direction:column; justify-content:center; align-items:center;
+      transform:rotateX(0deg) rotateY(0deg); will-change:transform; cursor:grab;
+    }
+
+    /* Real-time holographic specular sheen driven strictly by drag/camera angle */
+    #sheen {
+      position:absolute; inset:-40%; pointer-events:none;
+      background:radial-gradient(circle at 50% 50%, rgba(255,255,255,.32) 0%, rgba(197,0,26,.16) 24%, rgba(56,189,248,.14) 44%, transparent 66%);
+      mix-blend-mode:screen; opacity:.85;
+      transform:translate(0px,0px);
+    }
+
+    .card-wm { width:58%; height:auto; position:relative; z-index:2; pointer-events:none; }
+    .card-tag { font-size:9.5px; letter-spacing:.2em; margin-top:10px; opacity:.8; position:relative; z-index:2; pointer-events:none; }
+
+    /* 4 Discoverable Hotspots */
+    .hotspot {
+      position:absolute; z-index:5; width:30px; height:30px; border-radius:50%;
+      background:rgba(197,0,26,.85); border:2px solid var(--cream);
+      color:var(--cream); font-size:13px; font-weight:700;
+      display:flex; align-items:center; justify-content:center; cursor:pointer;
+      box-shadow:0 0 0 5px rgba(197,0,26,.25);
+    }
+    .hotspot.active { background:var(--cream); color:var(--navy); border-color:var(--red); }
+
+    #hs1 { top:16%; left:10%; }
+    #hs2 { top:16%; right:10%; }
+    #hs3 { bottom:16%; left:12%; }
+    #hs4 { bottom:16%; right:12%; }
+
+    #insight-panel {
+      width:min(362px,93vw); padding:15px 17px; border-radius:18px;
+      background:rgba(0,24,48,.78); border:1px solid rgba(253,246,246,.24);
+      backdrop-filter:blur(16px); min-height:84px;
+    }
+    #insight-title { font-size:13px; font-weight:700; color:var(--cream); margin-bottom:4px; }
+    #insight-body { font-size:12px; line-height:1.45; color:rgba(253,246,246,.78); }
+    #insight-link { display:inline-block; margin-top:8px; font-size:11.5px; font-weight:700; color:#ff6b7d; text-decoration:none; }
+  </style>
+</head>
+<body>
+  <div id="ambient-bg"></div>
+  <video id="camera-video" autoplay playsinline muted></video>
+
+  <div id="splash">
+    <img class="splash-logo" src="./assets/equilayer-icon_reverse-cream_transparent.svg" alt="Equilayer" />
+    <div class="splash-sub">Demo F · Hologram Foil &amp; Hotspots</div>
+    <p class="splash-desc">Tilt your phone or drag across the metallic card to glide the hologram sheen, then tap the 4 hidden hotspots.</p>
+    <button class="btn-primary" id="btn-launch">Inspect Card</button>
+  </div>
+
+  <div id="hud-top">
+    <div class="switcher">
+      <a href="./option-a.html">A</a>
+      <a href="./option-b.html">B</a>
+      <a href="./option-c.html">C</a>
+      <a href="./option-d.html">D</a>
+      <a href="./option-e.html">E</a>
+      <a class="active" href="./option-f.html">F</a>
+    </div>
+  </div>
+
+  <div id="stage">
+    <div id="foil-card">
+      <div id="sheen"></div>
+      <img class="card-wm" src="./assets/equilayer-logo_reverse-cream_transparent.svg" alt="Equilayer" />
+      <div class="card-tag">DRAG TO TILT · TAP 1–4 HOTSPOTS</div>
+      <button class="hotspot" id="hs1" data-i="0">1</button>
+      <button class="hotspot" id="hs2" data-i="1">2</button>
+      <button class="hotspot" id="hs3" data-i="2">3</button>
+      <button class="hotspot" id="hs4" data-i="3">4</button>
+    </div>
+
+    <div id="insight-panel">
+      <div id="insight-title">Tap a glowing marker (1–4) on the card</div>
+      <div id="insight-body">Each hotspot reveals a core capability of Equilayer Technologies. Drag or tilt your phone to sweep the holographic foil.</div>
+      <a id="insight-link" href="https://www.equilayer.com" target="_blank" rel="noopener">Visit www.equilayer.com ↗</a>
+    </div>
+  </div>
+
+  <script>
+    const CFG = window.EQUILAYER_CONFIG;
+    const spots = [
+      { t: "01 · Salesforce CRM & Clouds", b: "End-to-end Salesforce implementation, customization, and industry clouds built for fast adoption.", l: "Explore Services ↗", u: CFG.websiteUrl },
+      { t: "02 · Seamless API Integrations", b: "Connect Salesforce cleanly with ERPs, marketing tools, finance platforms, and custom webhooks.", l: "Book Consultation ↗", u: CFG.bookingUrl },
+      { t: "03 · Full-Stack Web Engineering", b: "Responsive web applications and digital platforms architected for reliability and clean UI.", l: "Follow on LinkedIn ↗", u: CFG.linkedinUrl },
+      { t: "04 · Direct Line & Ongoing Support", b: "Proactive org health checks, troubleshooting, and upgrades so your systems scale smoothly.", l: "Connect with Us ↗", u: CFG.whatsappNumber ? `https://wa.me/${CFG.whatsappNumber}` : `mailto:${CFG.email}` }
+    ];
+
+    document.querySelectorAll(".hotspot").forEach(btn => {
+      btn.addEventListener("click", e => {
+        e.stopPropagation();
+        document.querySelectorAll(".hotspot").forEach(h => h.classList.remove("active"));
+        btn.classList.add("active");
+        const s = spots[+btn.dataset.i];
+        document.getElementById("insight-title").textContent = s.t;
+        document.getElementById("insight-body").textContent = s.b;
+        const lk = document.getElementById("insight-link");
+        lk.textContent = s.l; lk.href = s.u;
+      });
+    });
+
+    // Steady foil tilt + specular sheen strictly tied to drag/camera rotation
+    const card = document.getElementById("foil-card");
+    const sheen = document.getElementById("sheen");
+    let dx=0, dy=0, gx=0, gy=0, dragging=false, sx=0, sy=0, bg=null, bb=null;
+    function apply() {
+      const rx = Math.max(-22, Math.min(22, dx + gx));
+      const ry = Math.max(-26, Math.min(26, dy + gy));
+      card.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+      sheen.style.transform = `translate(${(-ry * 4.5).toFixed(1)}px, ${(rx * 4.5).toFixed(1)}px)`;
+    }
+    card.addEventListener("pointerdown", e => { if (e.target.closest(".hotspot")) return; dragging=true; sx=e.clientX; sy=e.clientY; });
+    window.addEventListener("pointermove", e => { if (!dragging) return; dy=Math.max(-26,Math.min(26,dy+(e.clientX-sx)*0.24)); dx=Math.max(-22,Math.min(22,dx-(e.clientY-sy)*0.24)); sx=e.clientX; sy=e.clientY; apply(); });
+    window.addEventListener("pointerup", () => dragging=false);
+
+    document.getElementById("btn-launch").addEventListener("click", async () => {
+      document.getElementById("splash").classList.add("hidden");
+      document.getElementById("hud-top").classList.add("visible");
+      document.getElementById("stage").classList.add("visible");
+      if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+        try { await DeviceOrientationEvent.requestPermission(); } catch (_) {}
+      }
+      window.addEventListener("deviceorientation", e => {
+        if (e.gamma===null || e.beta===null) return;
+        if (bg===null) { bg=e.gamma; bb=e.beta; }
+        gy = Math.max(-18,Math.min(18,(e.gamma-bg)*0.55));
+        gx = Math.max(-15,Math.min(15,-(e.beta-bb)*0.4));
+        apply();
+      });
+      const v = document.getElementById("camera-video");
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        try { v.srcObject = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ ideal:"environment" } }, audio:false }); await v.play(); v.classList.add("active"); } catch (_) {}
+      }
+    });
+  </script>
+</body>
+</html>
