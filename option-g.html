@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>Equilayer — AR Card (Option G: Double Interlocking Ribbons)</title>
+  <meta name="theme-color" content="#002C54" />
+  <link rel="icon" type="image/svg+xml" href="./assets/equilayer-icon_navy_transparent.svg" />
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+  <script src="./config.js"></script>
+
+  <style>
+    :root {
+      --navy: #002C54;
+      --navy-deep: #001830;
+      --red: #C5001A;
+      --cream: #FDF6F6;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      background: var(--navy-deep); color: var(--cream);
+      touch-action: none;
+    }
+
+    #ambient-bg {
+      position: fixed; inset: 0; z-index: 0;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(197, 0, 26, 0.18), transparent 45%),
+        radial-gradient(circle at 80% 78%, rgba(28, 108, 185, 0.30), transparent 50%),
+        linear-gradient(160deg, #001930 0%, #002C54 55%, #001528 100%);
+    }
+
+    #camera-video {
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      object-fit: cover; z-index: 1; opacity: 0; transition: opacity 0.4s ease;
+    }
+    #camera-video.active { opacity: 1; }
+
+    #three-canvas {
+      position: fixed; inset: 0; width: 100%; height: 100%; z-index: 3;
+      cursor: grab;
+    }
+    #three-canvas:active { cursor: grabbing; }
+
+    /* Splash */
+    #splash {
+      position: fixed; inset: 0; z-index: 40;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 28px; text-align: center;
+      background: linear-gradient(170deg, #002C54 0%, #001830 100%);
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+    #splash.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .splash-logo { width: 62px; height: 62px; margin-bottom: 14px; }
+    .splash-wordmark { width: min(240px, 68vw); height: auto; margin-bottom: 12px; }
+    .splash-sub { font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: rgba(253,246,246,0.78); margin-bottom: 10px; }
+    .splash-desc { max-width: 300px; font-size: 13.5px; line-height: 1.5; color: rgba(253,246,246,0.68); margin-bottom: 24px; }
+    .btn-primary {
+      display: inline-flex; align-items: center; gap: 9px;
+      background: var(--red); color: var(--cream); border: none;
+      padding: 14px 26px; border-radius: 999px; font-size: 14.5px; font-weight: 650;
+      box-shadow: 0 10px 26px rgba(197, 0, 26, 0.4); cursor: pointer;
+    }
+
+    /* Top HUD */
+    #hud-top {
+      position: fixed; top: max(14px, env(safe-area-inset-top)); left: 14px; right: 14px;
+      z-index: 25; display: flex; justify-content: space-between; align-items: center;
+      gap: 8px; opacity: 0; transition: opacity 0.3s ease;
+    }
+    #hud-top.visible { opacity: 1; }
+
+    .switcher {
+      display: inline-flex; gap: 2px; padding: 4px; border-radius: 999px;
+      background: rgba(0, 24, 48, 0.72); border: 1px solid rgba(253,246,246,0.22);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    }
+    .switcher a {
+      padding: 5px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      color: rgba(253,246,246,0.72); text-decoration: none;
+    }
+    .switcher a.active { background: var(--red); color: var(--cream); }
+
+    .recenter-btn {
+      padding: 7px 12px; border-radius: 999px; background: rgba(0, 24, 48, 0.72);
+      border: 1px solid rgba(253,246,246,0.22); backdrop-filter: blur(12px);
+      color: var(--cream); font-size: 11.5px; font-weight: 600; cursor: pointer;
+    }
+
+    /* Bottom Insight Toast + Control Hint */
+    #toast {
+      position: fixed; left: 50%; bottom: max(58px, calc(env(safe-area-inset-bottom) + 46px));
+      transform: translateX(-50%) translateY(10px); z-index: 28;
+      width: min(340px, 90vw); padding: 12px 16px; border-radius: 16px;
+      background: rgba(0, 24, 48, 0.9); border: 1px solid rgba(197, 0, 26, 0.75);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      font-size: 12.5px; line-height: 1.45; color: var(--cream); text-align: center;
+      opacity: 0; pointer-events: none; transition: opacity 0.22s ease, transform 0.22s ease;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    #hint {
+      position: fixed; bottom: max(18px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+      z-index: 20; font-size: 11px; color: rgba(253,246,246,0.75);
+      background: rgba(0, 24, 48, 0.58); padding: 6px 14px; border-radius: 999px;
+      border: 1px solid rgba(253,246,246,0.16); backdrop-filter: blur(10px);
+      white-space: nowrap; opacity: 0; transition: opacity 0.3s ease;
+    }
+    #hint.visible { opacity: 1; }
+
+    /* Services Drawer */
+    #services-sheet {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; max-height: 76vh;
+      background: rgba(0, 28, 56, 0.96); border-top: 2px solid var(--red);
+      border-top-left-radius: 24px; border-top-right-radius: 24px;
+      padding: 16px 20px max(26px, env(safe-area-inset-bottom));
+      transform: translateY(105%); transition: transform 0.28s ease;
+      overflow-y: auto; box-shadow: 0 -16px 48px rgba(0,0,0,0.5);
+    }
+    #services-sheet.open { transform: translateY(0); }
+    .sheet-handle { width: 38px; height: 4px; border-radius: 99px; background: rgba(253,246,246,0.25); margin: 0 auto 12px; }
+    .sheet-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .sheet-header h2 { font-size: 15.5px; font-weight: 700; }
+    .sheet-close { background: rgba(253,246,246,0.12); border: none; color: var(--cream); width: 30px; height: 30px; border-radius: 50%; font-size: 18px; cursor: pointer; }
+    .service-item { padding: 12px 13px; border-radius: 13px; background: rgba(253,246,246,0.06); border: 1px solid rgba(253,246,246,0.12); margin-bottom: 9px; }
+    .service-item h3 { font-size: 13px; font-weight: 650; margin-bottom: 3px; display: flex; align-items: center; gap: 7px; }
+    .service-item h3::before { content: ""; width: 6px; height: 6px; border-radius: 2px; background: var(--red); }
+    .service-item p { font-size: 12px; line-height: 1.45; color: rgba(253,246,246,0.72); }
+  </style>
+</head>
+<body>
+  <div id="ambient-bg"></div>
+  <video id="camera-video" autoplay playsinline muted></video>
+  <canvas id="three-canvas"></canvas>
+
+  <div id="splash">
+    <img class="splash-logo" src="./assets/equilayer-icon_reverse-cream_transparent.svg" alt="Equilayer" />
+    <img class="splash-wordmark" src="./assets/equilayer-logo_reverse-cream_transparent.svg" alt="Equilayer" />
+    <div class="splash-sub">Option G · Interlocking Glass Ribbons</div>
+    <p class="splash-desc">Spin both ribbons around the official 3D Equilayer mark and tap any icon segment to explore or connect.</p>
+    <button class="btn-primary" id="btn-launch">Launch AR Experience</button>
+  </div>
+
+  <div id="hud-top">
+    <div class="switcher">
+      <a href="./option-a.html">A</a>
+      <a href="./option-b.html">B</a>
+      <a href="./option-c.html">C</a>
+      <a href="./option-d.html">D</a>
+      <a href="./option-e.html">E</a>
+      <a href="./option-f.html">F</a>
+      <a class="active" href="./option-g.html">G</a>
+    </div>
+    <button class="recenter-btn" id="recenter-btn">Recenter</button>
+  </div>
+
+  <div id="toast"></div>
+  <div id="hint">Swipe to spin ribbons · Tap any button · Rotate phone to tilt</div>
+
+  <div id="services-sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <h2>Services Quick Highlights</h2>
+      <button class="sheet-close" id="sheet-close">×</button>
+    </div>
+    <div id="service-list"></div>
+  </div>
+
+  <script type="module">
+    import * as THREE from "three";
+
+    const CFG = window.EQUILAYER_CONFIG;
+    const actionItems = (CFG.ribbons?.action || []).slice(0, 10);
+    const techItems = (CFG.ribbons?.tech || []).slice(0, 10);
+
+    // ------------------------------------------------------------------
+    // 1. Monochrome Vector Icon Library (24x24 viewBox Path2D — NO emojis!)
+    // ------------------------------------------------------------------
+    const ICONS = {
+      phone:    ["M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"],
+      whatsapp: ["M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"],
+      calendar: ["M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6z", "M16 2v4", "M8 2v4", "M3 10h18"],
+      linkedin: ["M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z", "M2 9h4v12H2z", "M4 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"],
+      layers:   ["M12 2L2 7l10 5 10-5-10-5z", "M2 17l10 5 10-5", "M2 12l10 5 10-5"],
+      cloud:    ["M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"],
+      link:     ["M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71", "M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"],
+      code:     ["M16 18l6-6-6-6", "M8 6l-6 6 6 6"],
+      wrench:   ["M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"],
+      mail:     ["M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", "M22 6l-10 7L2 6"],
+      globe:    ["M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z", "M2 12h20", "M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"],
+      bolt:     ["M13 2L3 14h9l-1 8 10-12h-9l1-8z"],
+      shield:   ["M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"],
+      users:    ["M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2", "M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", "M23 21v-2a4 4 0 0 0-3-3.87", "M16 3.13a4 4 0 0 1 0 7.75"],
+      chart:    ["M18 20V10", "M12 20V4", "M6 20v-6"],
+      star:     ["M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"]
+    };
+
+    function drawVectorIcon(ctx, iconName, cx, cy, size, color = "#FDF6F6") {
+      const paths = ICONS[iconName] || ICONS.star;
+      ctx.save();
+      ctx.translate(cx - size / 2, cy - size / 2);
+      ctx.scale(size / 24, size / 24);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      paths.forEach(d => ctx.stroke(new Path2D(d)));
+      ctx.restore();
+    }
+
+    // ------------------------------------------------------------------
+    // 2. Populate Services Drawer & Toast Helper
+    // ------------------------------------------------------------------
+    const sList = document.getElementById("service-list");
+    CFG.services.forEach(s => {
+      const el = document.createElement("div");
+      el.className = "service-item";
+      el.innerHTML = `<h3>${s.title}</h3><p>${s.desc}</p>`;
+      sList.appendChild(el);
+    });
+    const sheet = document.getElementById("services-sheet");
+    document.getElementById("sheet-close").addEventListener("click", () => sheet.classList.remove("open"));
+
+    const toastEl = document.getElementById("toast");
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove("show"), 3200);
+    }
+
+    function executeAction(item) {
+      const a = item.action || "";
+      if (a === "services") { sheet.classList.add("open"); return; }
+      if (a === "book") { window.open(CFG.bookingUrl, "_blank", "noopener"); return; }
+      if (a === "linkedin") { window.open(CFG.linkedinUrl, "_blank", "noopener"); return; }
+      if (a === "website") { window.open(CFG.websiteUrl, "_blank", "noopener"); return; }
+      if (a === "email") { window.location.href = `mailto:${CFG.email}`; return; }
+      if (a === "call") {
+        if (CFG.whatsappNumber) window.open(`https://wa.me/${CFG.whatsappNumber}?text=${encodeURIComponent(CFG.whatsappPrefill)}`, "_blank", "noopener");
+        else if (CFG.phoneNumber) window.location.href = `tel:${CFG.phoneNumber}`;
+        else window.location.href = `mailto:${CFG.email}?subject=${encodeURIComponent("Inquiry via Equilayer AR Card")}`;
+        return;
+      }
+      if (a.startsWith("toast:")) { showToast(`${item.label} — ${a.slice(6)}`); return; }
+      if (a.startsWith("http")) { window.open(a, "_blank", "noopener"); return; }
+      showToast(item.label);
+    }
+
+    // ------------------------------------------------------------------
+    // 3. Exact Official Equilayer 3D Downward-Chevron Logo
+    // ------------------------------------------------------------------
+    function createOfficialEquilayer3DLogo() {
+      const group = new THREE.Group();
+      // Verbatim coordinates from equilayer-icon_navy_transparent.svg (all 3 downward!)
+      const lowerPts = [
+        [22.63,45.01],[22.63,54.73],[22.63,59.90],[22.63,75.00],[22.63,84.54],[22.63,89.89],
+        [60.00,105.00],[97.37,89.89],[97.37,74.99],[60.01,90.09],[37.54,81.02],[37.54,65.93],
+        [60.00,74.99],[97.37,59.90],[97.37,45.00],[60.01,60.09]
+      ];
+      const upperPts = [
+        [22.63,15.01],[22.63,29.90],[60.00,45.00],[97.37,29.90],[97.37,15.00],[60.01,30.10]
+      ];
+      const toShape = pts => {
+        const s = new THREE.Shape();
+        const sc = 0.022;
+        pts.forEach(([x, y], i) => {
+          const px = (x - 60) * sc;
+          const py = -(y - 60) * sc;
+          if (i === 0) s.moveTo(px, py); else s.lineTo(px, py);
+        });
+        s.closePath();
+        return s;
+      };
+      const ext = { depth: 0.24, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.022, bevelSegments: 4 };
+
+      const lowerGeo = new THREE.ExtrudeGeometry(toShape(lowerPts), ext);
+      lowerGeo.translate(0, 0, -ext.depth / 2);
+      group.add(new THREE.Mesh(lowerGeo, new THREE.MeshPhysicalMaterial({
+        color: "#0A4A85", metalness: 0.58, roughness: 0.20, clearcoat: 0.9, clearcoatRoughness: 0.1
+      })));
+
+      const upperGeo = new THREE.ExtrudeGeometry(toShape(upperPts), ext);
+      upperGeo.translate(0, 0, -ext.depth / 2);
+      group.add(new THREE.Mesh(upperGeo, new THREE.MeshPhysicalMaterial({
+        color: "#D40822", metalness: 0.45, roughness: 0.18, clearcoat: 0.92, clearcoatRoughness: 0.08
+      })));
+
+      const edgeMat = new THREE.LineBasicMaterial({ color: 0xfdf6f6, transparent: true, opacity: 0.62 });
+      group.add(new THREE.LineSegments(new THREE.EdgesGeometry(lowerGeo, 28), edgeMat));
+      group.add(new THREE.LineSegments(new THREE.EdgesGeometry(upperGeo, 28), edgeMat));
+      return group;
+    }
+
+    // ------------------------------------------------------------------
+    // 4. Configurable Curved Glass Ribbon Builder (Auto-scales 1..10 items!)
+    // ------------------------------------------------------------------
+    function createRibbonTexture(items, style) {
+      const W = 2048;
+      const H = style === "action" ? 196 : 156;
+      const c = document.createElement("canvas");
+      c.width = W; c.height = H;
+      const ctx = c.getContext("2d");
+
+      const n = Math.max(1, items.length);
+      const segW = W / n;
+
+      // Frosted translucent base fill
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      if (style === "action") {
+        bg.addColorStop(0, "rgba(0, 44, 84, 0.86)");
+        bg.addColorStop(0.5, "rgba(0, 62, 118, 0.78)");
+        bg.addColorStop(1, "rgba(0, 32, 64, 0.88)");
+      } else {
+        bg.addColorStop(0, "rgba(197, 0, 26, 0.74)");
+        bg.addColorStop(0.5, "rgba(145, 0, 20, 0.68)");
+        bg.addColorStop(1, "rgba(95, 0, 14, 0.78)");
+      }
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // Crisp metallic top & bottom accent trim lines
+      ctx.fillStyle = style === "action" ? "#C5001A" : "rgba(253,246,246,0.75)";
+      ctx.fillRect(0, 0, W, 6);
+      ctx.fillRect(0, H - 6, W, 6);
+
+      // Auto-scale font & icon smoothly based on button count (1..10)
+      const fontSize = Math.round(Math.max(24, Math.min(style === "action" ? 54 : 44, (segW * 0.19))));
+      const iconSize = Math.round(fontSize * 1.02);
+      const gap = Math.round(fontSize * 0.34);
+
+      ctx.font = `700 ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif`;
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "left";
+
+      items.forEach((item, i) => {
+        const x0 = i * segW;
+        // Subtle glass segment divider
+        if (i > 0) {
+          ctx.fillStyle = "rgba(253, 246, 246, 0.28)";
+          ctx.fillRect(x0 - 1, 18, 2, H - 36);
+        }
+
+        // Measure total width of (icon + gap + label) and center cleanly inside segment
+        const label = item.label || "";
+        const textW = ctx.measureText(label).width;
+        const maxAllowed = segW * 0.84;
+        const totalW = iconSize + gap + textW;
+        const drawScale = totalW > maxAllowed ? maxAllowed / totalW : 1;
+
+        ctx.save();
+        ctx.translate(x0 + segW / 2, H / 2);
+        ctx.scale(drawScale, drawScale);
+        const startX = -totalW / 2;
+        drawVectorIcon(ctx, item.icon, startX + iconSize / 2, 0, iconSize, "#FDF6F6");
+        ctx.fillStyle = "#FDF6F6";
+        ctx.fillText(label, startX + iconSize + gap, 2);
+        ctx.restore();
+      });
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      tex.wrapS = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createRibbonMesh(items, radius, height, style) {
+      const geo = new THREE.CylinderGeometry(radius, radius, height, 96, 1, true);
+      const tex = createRibbonTexture(items, style);
+      const mat = new THREE.MeshBasicMaterial({
+        map: tex, transparent: true, opacity: 0.96, side: THREE.DoubleSide, depthWrite: false
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.userData = { items, style };
+      return mesh;
+    }
+
+    // ------------------------------------------------------------------
+    // 5. Three.js Scene + Steady Camera Physics + Ribbon Spin & Tap
+    // ------------------------------------------------------------------
+    const canvas = document.getElementById("three-canvas");
+    const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 0.25, 5.8);
+
+    scene.add(new THREE.AmbientLight(0xfdf6f6, 1.45));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.3); keyLight.position.set(3, 5, 5); scene.add(keyLight);
+    const rimLight = new THREE.DirectionalLight(0xc5001a, 1.2); rimLight.position.set(-4, 2, -2); scene.add(rimLight);
+
+    const rootGroup = new THREE.Group();
+    scene.add(rootGroup);
+
+    const logoGroup = createOfficialEquilayer3DLogo();
+    logoGroup.scale.setScalar(0.92);
+    rootGroup.add(logoGroup);
+
+    // Primary Action Ribbon (front tilted horizontally)
+    const actionPivot = new THREE.Group();
+    actionPivot.rotation.set(0.28, 0, -0.10);
+    const actionRibbon = createRibbonMesh(actionItems, 1.72, 0.44, "action");
+    actionPivot.add(actionRibbon);
+    rootGroup.add(actionPivot);
+
+    // Secondary Tech Ribbon (interlocking diagonal gyroscope ring)
+    const techPivot = new THREE.Group();
+    techPivot.rotation.set(-0.34, 0, 0.48);
+    const techRibbon = createRibbonMesh(techItems, 1.98, 0.34, "tech");
+    techPivot.add(techRibbon);
+    rootGroup.add(techPivot);
+
+    // Strictly STEADY interaction state (zero auto-spin, zero bobbing!)
+    let actionSpin = 0.25, techSpin = -0.35;
+    let velAction = 0, velTech = 0;
+    let gyroX = 0, gyroY = 0;
+    let baseG = null, baseB = null;
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let downX = 0, downY = 0, lastX = 0, isDragging = false, movedDist = 0, activeTarget = null;
+
+    function getHit(clientX, clientY) {
+      pointer.x = (clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects([actionRibbon, techRibbon], false);
+      return hits.length ? hits[0] : null;
+    }
+
+    canvas.addEventListener("pointerdown", e => {
+      isDragging = true; downX = lastX = e.clientX; downY = e.clientY; movedDist = 0;
+      const hit = getHit(e.clientX, e.clientY);
+      activeTarget = hit ? hit.object : actionRibbon;
+      velAction = 0; velTech = 0;
+    });
+
+    window.addEventListener("pointermove", e => {
+      if (!isDragging) return;
+      const dx = e.clientX - lastX;
+      movedDist += Math.hypot(dx, e.clientY - downY);
+      lastX = e.clientX;
+      if (activeTarget === techRibbon) {
+        techSpin += dx * 0.011;
+        velTech = dx * 0.008;
+      } else {
+        actionSpin += dx * 0.011;
+        velAction = dx * 0.008;
+      }
+    });
+
+    window.addEventListener("pointerup", e => {
+      if (!isDragging) return;
+      isDragging = false;
+      // Treat crisp tap (< 8px move) as button click on curved ribbon segment
+      if (movedDist < 8) {
+        const hit = getHit(e.clientX, e.clientY);
+        if (hit && hit.uv) {
+          const items = hit.object.userData.items;
+          const idx = Math.floor(hit.uv.x * items.length) % items.length;
+          const chosen = items[idx];
+          if (chosen) executeAction(chosen);
+        }
+      }
+    });
+
+    document.getElementById("recenter-btn").addEventListener("click", () => {
+      actionSpin = 0.25; techSpin = -0.35; velAction = 0; velTech = 0;
+      baseG = null; baseB = null; gyroX = 0; gyroY = 0;
+      showToast("View recentered");
+    });
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      // Gentle swipe inertia decay ONLY (stops dead-steady!)
+      actionSpin += velAction; velAction *= 0.90;
+      techSpin += velTech; velTech *= 0.90;
+      if (Math.abs(velAction) < 0.0002) velAction = 0;
+      if (Math.abs(velTech) < 0.0002) velTech = 0;
+
+      actionRibbon.rotation.y = actionSpin;
+      techRibbon.rotation.y = techSpin;
+
+      // Root tilts gently ONLY with actual phone camera rotation
+      rootGroup.rotation.y += (gyroY - rootGroup.rotation.y) * 0.14;
+      rootGroup.rotation.x += (gyroX - rootGroup.rotation.x) * 0.14;
+      renderer.render(scene, camera);
+    }
+
+    document.getElementById("btn-launch").addEventListener("click", async () => {
+      document.getElementById("splash").classList.add("hidden");
+      document.getElementById("hud-top").classList.add("visible");
+      document.getElementById("hint").classList.add("visible");
+      animate();
+
+      if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+        try { await DeviceOrientationEvent.requestPermission(); } catch (_) {}
+      }
+      window.addEventListener("deviceorientation", e => {
+        if (e.gamma === null || e.beta === null) return;
+        if (baseG === null) { baseG = e.gamma; baseB = e.beta; }
+        gyroY = THREE.MathUtils.clamp(((e.gamma - baseG) / 42) * 0.35, -0.35, 0.35);
+        gyroX = THREE.MathUtils.clamp((-(e.beta - baseB) / 42) * 0.25, -0.25, 0.25);
+      });
+
+      const video = document.getElementById("camera-video");
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        try {
+          video.srcObject = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false
+          });
+          await video.play();
+          video.classList.add("active");
+        } catch (_) {}
+      }
+    });
+  </script>
+</body>
+</html>
