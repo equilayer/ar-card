@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>Equilayer — AR Card (Option C: Tabbed Interactive Showcase)</title>
+  <meta name="theme-color" content="#002C54" />
+  <link rel="icon" type="image/svg+xml" href="./assets/equilayer-icon_navy_transparent.svg" />
+  <script src="./config.js"></script>
+  <style>
+    :root {
+      --navy: #002C54;
+      --navy-deep: #001B35;
+      --red: #C5001A;
+      --cream: #FDF6F6;
+      --glass-panel: rgba(0, 28, 56, 0.62);
+      --glass-border: rgba(253, 246, 246, 0.28);
+      --shadow: 0 24px 58px rgba(0, 10, 24, 0.5);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      background: var(--navy-deep); color: var(--cream);
+      touch-action: none;
+    }
+
+    #ambient-bg {
+      position: fixed; inset: 0; z-index: 0;
+      background:
+        radial-gradient(circle at 18% 22%, rgba(197, 0, 26, 0.16), transparent 44%),
+        radial-gradient(circle at 84% 76%, rgba(28, 108, 185, 0.30), transparent 48%),
+        linear-gradient(160deg, #001930 0%, #002C54 55%, #001528 100%);
+    }
+
+    #camera-video {
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      object-fit: cover; z-index: 1; opacity: 0; transition: opacity 0.4s ease;
+    }
+    #camera-video.active { opacity: 1; }
+
+    /* Splash */
+    #splash {
+      position: fixed; inset: 0; z-index: 40;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 28px; text-align: center;
+      background: linear-gradient(170deg, #002C54 0%, #001830 100%);
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+    #splash.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .splash-logo { width: 64px; height: 64px; margin-bottom: 16px; }
+    .splash-wordmark { width: min(250px, 70vw); height: auto; margin-bottom: 12px; }
+    .splash-sub { font-size: 12.5px; letter-spacing: 0.18em; text-transform: uppercase; color: rgba(253,246,246,0.78); margin-bottom: 8px; }
+    .splash-desc { max-width: 300px; font-size: 13.5px; line-height: 1.5; color: rgba(253,246,246,0.68); margin-bottom: 24px; }
+    .btn-primary {
+      display: inline-flex; align-items: center; gap: 9px;
+      background: var(--red); color: var(--cream); border: none;
+      padding: 14px 26px; border-radius: 999px; font-size: 14.5px; font-weight: 650;
+      box-shadow: 0 10px 26px rgba(197, 0, 26, 0.38); cursor: pointer;
+    }
+
+    /* Minimal Top HUD */
+    #hud-top {
+      position: fixed; top: max(14px, env(safe-area-inset-top)); left: 14px; right: 14px;
+      z-index: 25; display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; opacity: 0; transition: opacity 0.3s ease;
+    }
+    #hud-top.visible { opacity: 1; }
+
+    .switcher {
+      display: inline-flex; align-items: center; gap: 2px; padding: 4px;
+      border-radius: 999px; background: rgba(0, 24, 48, 0.72);
+      border: 1px solid rgba(253,246,246,0.22); backdrop-filter: blur(14px);
+    }
+    .switcher a {
+      padding: 6px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+      color: rgba(253,246,246,0.72); text-decoration: none; letter-spacing: 0.04em;
+    }
+    .switcher a.active { background: var(--red); color: var(--cream); }
+
+    .recenter-btn {
+      padding: 7px 13px; border-radius: 999px; background: rgba(0, 24, 48, 0.72);
+      border: 1px solid rgba(253,246,246,0.22); backdrop-filter: blur(14px);
+      color: var(--cream); font-size: 11.5px; font-weight: 600; cursor: pointer;
+    }
+
+    /* 3D Perspective Stage (STEADY — moves ONLY on user drag or camera rotation) */
+    #stage {
+      position: fixed; inset: 0; z-index: 10;
+      display: flex; align-items: center; justify-content: center;
+      perspective: 1100px; padding: 18px;
+      opacity: 0; transition: opacity 0.4s ease;
+    }
+    #stage.visible { opacity: 1; }
+
+    #showcase-card {
+      position: relative;
+      width: min(366px, 94vw);
+      max-height: 76vh;
+      display: flex; flex-direction: column;
+      border-radius: 26px;
+      background: var(--glass-panel);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(255,255,255,0.20);
+      overflow: hidden;
+      transform: rotateX(0deg) rotateY(0deg);
+      will-change: transform;
+      cursor: grab;
+    }
+    #showcase-card:active { cursor: grabbing; }
+
+    .top-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 16px 18px 12px;
+      border-bottom: 1px solid rgba(253,246,246,0.12);
+    }
+    .brand-mini { display: flex; align-items: center; gap: 10px; }
+    .brand-mini img.ico { width: 28px; height: 28px; }
+    .brand-mini img.wm { width: 122px; height: auto; }
+    .badge-ar {
+      font-size: 10px; font-weight: 700; letter-spacing: 0.14em;
+      padding: 4px 9px; border-radius: 99px;
+      background: rgba(197, 0, 26, 0.25); border: 1px solid rgba(197, 0, 26, 0.7);
+      color: var(--cream);
+    }
+
+    /* Interactive Tabs */
+    .tab-bar {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+      padding: 10px 14px; background: rgba(0, 18, 36, 0.42);
+    }
+    .tab-btn {
+      padding: 9px 6px; border-radius: 12px; border: 1px solid transparent;
+      background: transparent; color: rgba(253,246,246,0.68);
+      font-size: 12.5px; font-weight: 650; cursor: pointer;
+      transition: background 0.16s ease, color 0.16s ease;
+    }
+    .tab-btn.active {
+      background: var(--red); color: var(--cream);
+      border-color: rgba(253,246,246,0.22);
+    }
+
+    .tab-body {
+      padding: 16px 18px 18px;
+      overflow-y: auto;
+      touch-action: pan-y;
+    }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    /* About Pane */
+    .about-lead { font-size: 14px; line-height: 1.55; color: var(--cream); margin-bottom: 14px; }
+    .pillars { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+    .pillar {
+      padding: 11px 12px; border-radius: 13px;
+      background: rgba(253,246,246,0.06); border: 1px solid rgba(253,246,246,0.12);
+    }
+    .pillar strong { display: block; font-size: 12px; color: var(--cream); margin-bottom: 3px; }
+    .pillar span { font-size: 11px; color: rgba(253,246,246,0.68); line-height: 1.35; display: block; }
+
+    .steps { display: flex; flex-direction: column; gap: 7px; }
+    .step-row {
+      display: flex; align-items: center; gap: 10px; font-size: 12px;
+      padding: 8px 10px; border-radius: 10px; background: rgba(0, 18, 36, 0.35);
+    }
+    .step-num {
+      font-size: 10.5px; font-weight: 700; color: var(--cream);
+      background: var(--red); padding: 2px 7px; border-radius: 6px;
+    }
+
+    /* Services Pane */
+    .svc-card {
+      padding: 11px 12px; border-radius: 13px; margin-bottom: 8px;
+      background: rgba(253,246,246,0.06); border: 1px solid rgba(253,246,246,0.12);
+    }
+    .svc-card h3 {
+      font-size: 12.8px; font-weight: 650; margin-bottom: 3px;
+      display: flex; align-items: center; gap: 7px;
+    }
+    .svc-card h3::before { content: ""; width: 6px; height: 6px; border-radius: 2px; background: var(--red); }
+    .svc-card p { font-size: 11.7px; line-height: 1.42; color: rgba(253,246,246,0.72); }
+
+    /* Contact Pane */
+    .contact-list { display: flex; flex-direction: column; gap: 9px; }
+    .contact-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 13px 14px; border-radius: 14px;
+      background: rgba(253,246,246,0.07); border: 1px solid rgba(253,246,246,0.15);
+      color: var(--cream); text-decoration: none; font-size: 13px; font-weight: 600;
+    }
+    .contact-row.primary { background: var(--red); border-color: rgba(253,246,246,0.3); }
+    .contact-row small { font-size: 11px; opacity: 0.78; font-weight: 500; }
+
+    #hint {
+      position: fixed; bottom: max(18px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+      z-index: 20; font-size: 11px; color: rgba(253,246,246,0.68);
+      background: rgba(0, 24, 48, 0.56); padding: 6px 13px; border-radius: 999px;
+      border: 1px solid rgba(253,246,246,0.14); backdrop-filter: blur(10px);
+      white-space: nowrap; opacity: 0; transition: opacity 0.3s ease;
+    }
+    #hint.visible { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div id="ambient-bg"></div>
+  <video id="camera-video" autoplay playsinline muted></video>
+
+  <div id="splash">
+    <img class="splash-logo" src="./assets/equilayer-icon_reverse-cream_transparent.svg" alt="Equilayer" />
+    <img class="splash-wordmark" src="./assets/equilayer-logo_reverse-cream_transparent.svg" alt="Equilayer" />
+    <div class="splash-sub">Option C · Tabbed Interactive Showcase</div>
+    <p class="splash-desc">Browse About, Services, and Contact inside a steady floating AR showcase without leaving the camera view.</p>
+    <button class="btn-primary" id="btn-launch">Launch AR View</button>
+  </div>
+
+  <div id="hud-top">
+    <div class="switcher">
+      <a href="./option-a.html">A · Glass</a>
+      <a href="./option-b.html">B · 3D Logo</a>
+      <a class="active" href="./option-c.html">C · Tabs</a>
+    </div>
+    <button class="recenter-btn" id="recenter-btn">Recenter</button>
+  </div>
+
+  <div id="stage">
+    <div id="showcase-card">
+      <div class="top-bar">
+        <div class="brand-mini">
+          <img class="ico" src="./assets/equilayer-icon_reverse-cream_transparent.svg" alt="Equilayer" />
+          <img class="wm" src="./assets/equilayer-logo_reverse-cream_transparent.svg" alt="Equilayer" />
+        </div>
+        <span class="badge-ar">IT CONSULTING</span>
+      </div>
+
+      <div class="tab-bar">
+        <button class="tab-btn active" data-tab="about">About</button>
+        <button class="tab-btn" data-tab="services">Services</button>
+        <button class="tab-btn" data-tab="contact">Contact</button>
+      </div>
+
+      <div class="tab-body">
+        <div class="tab-pane active" id="tab-about">
+          <p class="about-lead">Equilayer Technologies delivers bespoke Salesforce CRM, full-stack, and cloud solutions focused on client outcomes and ongoing support.</p>
+          <div class="pillars">
+            <div class="pillar"><strong>Tailored Solutions</strong><span>Built around your real business workflows.</span></div>
+            <div class="pillar"><strong>Clear Delivery</strong><span>Transparent milestones and ongoing support.</span></div>
+          </div>
+          <div class="steps">
+            <div class="step-row"><span class="step-num">01</span><span>Understand Business Needs</span></div>
+            <div class="step-row"><span class="step-num">02</span><span>Architect Tailored Solution</span></div>
+            <div class="step-row"><span class="step-num">03</span><span>Implement &amp; Train Team</span></div>
+            <div class="step-row"><span class="step-num">04</span><span>Continuous Support &amp; Growth</span></div>
+          </div>
+        </div>
+
+        <div class="tab-pane" id="tab-services"></div>
+
+        <div class="tab-pane" id="tab-contact">
+          <div class="contact-list">
+            <a class="contact-row primary" id="c-book" href="#" target="_blank" rel="noopener">
+              <span>Book a Consultation</span><small>Schedule ↗</small>
+            </a>
+            <a class="contact-row" id="c-call" href="#">
+              <span id="c-call-lbl">Email Us</span><small id="c-call-sub">contact@equilayer.com</small>
+            </a>
+            <a class="contact-row" id="c-li" href="#" target="_blank" rel="noopener">
+              <span>LinkedIn</span><small>Follow ↗</small>
+            </a>
+            <a class="contact-row" id="c-web" href="#" target="_blank" rel="noopener">
+              <span>Website</span><small>www.equilayer.com ↗</small>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="hint">Steady mode · Drag card edge or rotate camera to tilt</div>
+
+  <script>
+    const CFG = window.EQUILAYER_CONFIG;
+
+    // Tabs
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
+      });
+    });
+
+    // Populate Services
+    const sWrap = document.getElementById("tab-services");
+    CFG.services.forEach(s => {
+      const el = document.createElement("div");
+      el.className = "svc-card";
+      el.innerHTML = `<h3>${s.title}</h3><p>${s.desc}</p>`;
+      sWrap.appendChild(el);
+    });
+
+    // Populate Contact Links
+    document.getElementById("c-book").href = CFG.bookingUrl;
+    document.getElementById("c-li").href = CFG.linkedinUrl;
+    document.getElementById("c-web").href = CFG.websiteUrl;
+
+    const cCall = document.getElementById("c-call");
+    const cCallLbl = document.getElementById("c-call-lbl");
+    const cCallSub = document.getElementById("c-call-sub");
+    if (CFG.whatsappNumber) {
+      cCall.href = `https://wa.me/${CFG.whatsappNumber}?text=${encodeURIComponent(CFG.whatsappPrefill)}`;
+      cCall.target = "_blank"; cCall.rel = "noopener";
+      cCallLbl.textContent = "WhatsApp"; cCallSub.textContent = "Chat now ↗";
+    } else if (CFG.phoneNumber) {
+      cCall.href = `tel:${CFG.phoneNumber}`;
+      cCallLbl.textContent = "Call Us"; cCallSub.textContent = CFG.phoneNumber;
+    } else {
+      cCall.href = `mailto:${CFG.email}?subject=${encodeURIComponent("Inquiry via Equilayer AR Card")}`;
+      cCallLbl.textContent = "Email Us"; cCallSub.textContent = CFG.email;
+    }
+
+    // STEADY TRACKING: Moves ONLY on user drag or actual camera/phone rotation
+    const card = document.getElementById("showcase-card");
+    let dragX = 0, dragY = 0, gyroX = 0, gyroY = 0;
+    let isDragging = false, startX = 0, startY = 0;
+
+    function applyTransform() {
+      const rx = Math.max(-24, Math.min(24, dragX + gyroX));
+      const ry = Math.max(-28, Math.min(28, dragY + gyroY));
+      card.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+    }
+
+    card.addEventListener("pointerdown", e => {
+      if (e.target.closest("a, button, .tab-body")) return;
+      isDragging = true;
+      startX = e.clientX; startY = e.clientY;
+    });
+    window.addEventListener("pointermove", e => {
+      if (!isDragging) return;
+      dragY = Math.max(-24, Math.min(24, dragY + (e.clientX - startX) * 0.22));
+      dragX = Math.max(-20, Math.min(20, dragX - (e.clientY - startY) * 0.22));
+      startX = e.clientX; startY = e.clientY;
+      applyTransform();
+    });
+    window.addEventListener("pointerup", () => { isDragging = false; });
+
+    let baseGamma = null, baseBeta = null;
+    function onOrientation(e) {
+      if (e.gamma === null || e.beta === null) return;
+      if (baseGamma === null) { baseGamma = e.gamma; baseBeta = e.beta; }
+      gyroY = Math.max(-14, Math.min(14, (e.gamma - baseGamma) * 0.42));
+      gyroX = Math.max(-12, Math.min(12, -(e.beta - baseBeta) * 0.32));
+      applyTransform();
+    }
+
+    document.getElementById("recenter-btn").addEventListener("click", () => {
+      dragX = 0; dragY = 0; baseGamma = null; baseBeta = null; gyroX = 0; gyroY = 0;
+      applyTransform();
+    });
+
+    document.getElementById("btn-launch").addEventListener("click", async () => {
+      document.getElementById("splash").classList.add("hidden");
+      document.getElementById("hud-top").classList.add("visible");
+      document.getElementById("stage").classList.add("visible");
+      document.getElementById("hint").classList.add("visible");
+
+      if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+        try { await DeviceOrientationEvent.requestPermission(); } catch (_) {}
+      }
+      window.addEventListener("deviceorientation", onOrientation);
+
+      const video = document.getElementById("camera-video");
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+          video.srcObject = stream;
+          await video.play();
+          video.classList.add("active");
+        } catch (_) {}
+      }
+    });
+  </script>
+</body>
+</html>
