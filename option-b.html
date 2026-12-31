@@ -3,45 +3,34 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-  <title>Equilayer — AR Visiting Card</title>
-  <meta name="description" content="Scan Equilayer Technologies' visiting card to experience our interactive 3D brand card in mobile AR." />
+  <title>Equilayer — AR Visiting Card (Option B)</title>
   <meta name="theme-color" content="#002C54" />
   <link rel="icon" type="image/svg+xml" href="./assets/equilayer-icon_navy_transparent.svg" />
 
-  <!-- Three.js & MindAR (CDN, zero build step, runs smoothly on GitHub Pages HTTPS) -->
   <script type="importmap">
     {
       "imports": {
-        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
-        "mindar-image-three": "https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js"
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
       }
     }
   </script>
-
   <script src="./config.js"></script>
 
   <style>
     :root {
       --navy: #002C54;
-      --navy-deep: #001B35;
+      --navy-deep: #001830;
       --red: #C5001A;
       --cream: #FDF6F6;
-      --glass: rgba(0, 28, 56, 0.56);
-      --glass-border: rgba(253, 246, 246, 0.24);
-      --shadow: 0 12px 32px rgba(0, 14, 30, 0.36);
+      --dock-slot: 84px;
     }
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      -webkit-tap-highlight-color: transparent;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 
     html, body {
       width: 100%;
-      height: 100%;
+      height: 100dvh;
+      min-height: 100%;
       overflow: hidden;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
       background: var(--navy-deep);
@@ -49,457 +38,204 @@
       touch-action: manipulation;
     }
 
-    /* Fullscreen camera & 3D layers */
-    #ar-container, #camera-video, #three-canvas {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
+    #ambient-bg {
+      position: fixed; inset: 0; z-index: 0;
+      background:
+        radial-gradient(circle at 22% 18%, rgba(197, 0, 26, 0.16), transparent 44%),
+        radial-gradient(circle at 80% 74%, rgba(36, 128, 210, 0.28), transparent 48%),
+        linear-gradient(160deg, #001930 0%, #002C54 55%, #001528 100%);
     }
 
     #camera-video {
-      object-fit: cover;
-      z-index: 1;
-      opacity: 0;
-      transition: opacity 0.45s ease;
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      object-fit: cover; z-index: 1; opacity: 0; transition: opacity 0.4s ease;
     }
-
     #camera-video.active { opacity: 1; }
 
     #three-canvas {
-      z-index: 3;
-      pointer-events: auto;
+      position: fixed; inset: 0; width: 100%; height: 100%; z-index: 3;
+      touch-action: none; cursor: grab;
     }
+    #three-canvas:active { cursor: grabbing; }
 
-    /* Subtle ambient backdrop when camera unavailable (desktop demo) */
-    #ambient-bg {
-      position: fixed;
-      inset: 0;
-      z-index: 0;
-      background:
-        radial-gradient(circle at 20% 18%, rgba(197, 0, 26, 0.22), transparent 42%),
-        radial-gradient(circle at 82% 76%, rgba(18, 92, 168, 0.36), transparent 48%),
-        linear-gradient(160deg, #001B35 0%, #002C54 55%, #00162B 100%);
-    }
-
-    /* Splash / Permission Screen */
+    /* Splash Screen */
     #splash {
+      position: fixed; inset: 0; z-index: 40;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: max(28px, env(safe-area-inset-top)) 28px max(28px, env(safe-area-inset-bottom));
+      text-align: center;
+      background: linear-gradient(170deg, #002C54 0%, #001830 100%);
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+    #splash.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .splash-logo { width: 60px; height: 60px; margin-bottom: 14px; }
+    .splash-wordmark { width: min(230px, 66vw); height: auto; margin-bottom: 12px; }
+    .splash-sub { font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: rgba(253,246,246,0.78); margin-bottom: 10px; }
+    .splash-desc { max-width: 300px; font-size: 13.5px; line-height: 1.5; color: rgba(253,246,246,0.68); margin-bottom: 24px; }
+    .btn-primary {
+      display: inline-flex; align-items: center; gap: 9px;
+      background: var(--red); color: var(--cream); border: none;
+      padding: 14px 28px; border-radius: 999px; font-size: 14.5px; font-weight: 650;
+      box-shadow: 0 10px 26px rgba(197, 0, 26, 0.42); cursor: pointer;
+    }
+
+    /* Top Minimal HUD — safe-area aware, never clipped by mobile browser chrome */
+    #hud-top {
       position: fixed;
-      inset: 0;
-      z-index: 30;
+      top: max(12px, env(safe-area-inset-top));
+      left: max(12px, env(safe-area-inset-left));
+      right: max(12px, env(safe-area-inset-right));
+      z-index: 25;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      pointer-events: none;
+    }
+    #hud-top.visible { opacity: 1; pointer-events: auto; }
+
+    .switcher {
+      display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px;
+      background: rgba(0, 24, 48, 0.72); border: 1px solid rgba(253,246,246,0.22);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      overflow-x: auto; max-width: calc(100% - 76px); scrollbar-width: none;
+    }
+    .switcher::-webkit-scrollbar { display: none; }
+    .switcher a {
+      padding: 5px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      color: rgba(253,246,246,0.72); text-decoration: none; flex-shrink: 0;
+    }
+    .switcher a.active { background: var(--red); color: var(--cream); }
+
+    .hud-btn {
+      padding: 6px 13px; border-radius: 999px; background: rgba(0, 24, 48, 0.72);
+      border: 1px solid rgba(253,246,246,0.22); backdrop-filter: blur(12px);
+      color: var(--cream); font-size: 11px; font-weight: 650; cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* ---------------------------------------------------------------
+       BOTTOM "TRAIN" SCALING CAROUSEL DOCK
+       Fixed CSS overflow clipping & equalized visual gaps mathematically!
+    --------------------------------------------------------------- */
+    #dock-shell {
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      z-index: 20;
+      padding: 0 0 max(14px, env(safe-area-inset-bottom));
+      background: linear-gradient(180deg, rgba(0, 24, 48, 0.0) 0%, rgba(0, 24, 48, 0.56) 28%, rgba(0, 18, 38, 0.86) 100%);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-top: 1px solid rgba(253, 246, 246, 0.14);
+      border-top-left-radius: 26px;
+      border-top-right-radius: 26px;
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity 0.38s ease, transform 0.38s ease;
+    }
+    #dock-shell.visible { opacity: 1; transform: translateY(0); }
+
+    /* Generous vertical padding inside scroll container prevents ANY glow/lift clipping! */
+    #carousel {
+      display: flex;
+      align-items: center;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      padding: 34px calc(50vw - (var(--dock-slot) / 2)) 14px;
+      gap: 0px; /* Visual gap is controlled mathematically in JS so every gap is IDENTICAL */
+    }
+    #carousel::-webkit-scrollbar { display: none; }
+
+    .dock-item {
+      flex: 0 0 var(--dock-slot);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 28px;
-      text-align: center;
-      background:
-        radial-gradient(circle at 50% 25%, rgba(197, 0, 26, 0.14), transparent 50%),
-        linear-gradient(170deg, #002C54 0%, #001830 100%);
-      transition: opacity 0.4s ease, visibility 0.4s ease;
-    }
-
-    #splash.hidden {
-      opacity: 0;
-      visibility: hidden;
-      pointer-events: none;
-    }
-
-    .splash-logo {
-      width: 58px;
-      height: 58px;
-      margin-bottom: 18px;
-      filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.35));
-          }
-
-    .splash-wordmark {
-      width: min(260px, 72vw);
-      height: auto;
-      margin-bottom: 14px;
-    }
-
-    .splash-sub {
-      font-size: 13px;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: rgba(253, 246, 246, 0.78);
-      margin-bottom: 10px;
-    }
-
-    .splash-desc {
-      max-width: 310px;
-      font-size: 14px;
-      line-height: 1.55;
-      color: rgba(253, 246, 246, 0.68);
-      margin-bottom: 28px;
-    }
-
-    .btn-primary {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      background: var(--red);
-      color: var(--cream);
+      gap: 8px;
+      scroll-snap-align: center;
+      scroll-snap-stop: always;
+      background: none;
       border: none;
-      padding: 15px 28px;
-      border-radius: 999px;
-      font-size: 15px;
-      font-weight: 650;
+      color: var(--cream);
+      cursor: pointer;
+      user-select: none;
+      transform-origin: center center;
+      will-change: transform, opacity;
+    }
+
+    .dock-circle {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(253, 246, 246, 0.10);
+      border: 1.5px solid rgba(253, 246, 246, 0.28);
+      box-shadow: 0 8px 18px rgba(0, 10, 24, 0.32);
+      transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .dock-circle svg {
+      width: 25px;
+      height: 25px;
+      stroke: var(--cream);
+    }
+
+    .dock-label {
+      font-size: 12px;
+      font-weight: 600;
       letter-spacing: 0.02em;
-      box-shadow: 0 10px 28px rgba(197, 0, 26, 0.42);
-      cursor: pointer;
-      transition: transform 0.18s ease, box-shadow 0.18s ease;
-    }
-
-    .btn-primary:active { transform: scale(0.96); }
-
-    .splash-note {
-      margin-top: 16px;
-      font-size: 12px;
-      color: rgba(253, 246, 246, 0.5);
-    }
-
-    /* Top Minimal HUD */
-    #hud-top {
-      position: fixed;
-      top: max(14px, env(safe-area-inset-top));
-      left: 16px;
-      right: 16px;
-      z-index: 15;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity 0.35s ease;
-    }
-
-    #hud-top.visible { opacity: 1; }
-
-    .hud-brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 9px;
-      padding: 7px 14px;
-      border-radius: 999px;
-      background: var(--glass);
-      border: 1px solid var(--glass-border);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      box-shadow: var(--shadow);
-      pointer-events: auto;
-    }
-
-    .hud-brand img { width: 20px; height: 20px; }
-    .hud-brand span {
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.14em;
-    }
-
-    .mode-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      padding: 7px 13px;
-      border-radius: 999px;
-      background: var(--glass);
-      border: 1px solid var(--glass-border);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      color: var(--cream);
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      pointer-events: auto;
-    }
-
-    .status-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: #4ade80;
-      box-shadow: 0 0 8px #4ade80;
-    }
-
-    .status-dot.searching {
-      background: #fbbf24;
-      box-shadow: 0 0 8px #fbbf24;
-    }
-
-    /* Floating Orbiting Action Pills (Option B) */
-    #orbit-ui {
-      position: fixed;
-      inset: 0;
-      z-index: 12;
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity 0.45s ease;
-    }
-
-    #orbit-ui.visible { opacity: 1; }
-
-    .orbit-pill {
-      position: absolute;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 11px 16px;
-      border-radius: 999px;
-      background: rgba(0, 32, 64, 0.72);
-      border: 1px solid rgba(253, 246, 246, 0.28);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      color: var(--cream);
-      font-size: 13px;
-      font-weight: 600;
-      text-decoration: none;
-      box-shadow: 0 10px 28px rgba(0, 10, 24, 0.42);
-      pointer-events: auto;
-      cursor: pointer;
-      transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+      color: rgba(253, 246, 246, 0.78);
       white-space: nowrap;
+      line-height: 1.2;
+      transition: color 0.2s ease, font-weight 0.2s ease;
     }
 
-    .orbit-pill:hover, .orbit-pill:active {
-      background: rgba(197, 0, 26, 0.88);
-      border-color: rgba(253, 246, 246, 0.55);
-      transform: translate(-50%, -50%) scale(1.06);
+    /* Active CENTER Selected State */
+    .dock-item.selected .dock-circle {
+      background: rgba(197, 0, 26, 0.24);
+      border: 2.5px solid var(--red);
+      box-shadow: 0 0 0 4px rgba(197, 0, 26, 0.22), 0 0 20px rgba(197, 0, 26, 0.52);
     }
 
-    .orbit-pill svg {
-      width: 16px;
-      height: 16px;
-      flex-shrink: 0;
+    .dock-item.selected .dock-label {
+      color: #FFFFFF;
+      font-weight: 750;
     }
 
-    /* Positioned gracefully around the central floating 3D logo */
-    #pill-call {
-      top: 63%;
-      left: 26%;
-      transform: translate(-50%, -50%);
-          }
-
-    #pill-book {
-      top: 63%;
-      left: 74%;
-      transform: translate(-50%, -50%);
-            border-color: rgba(197, 0, 26, 0.7);
-    }
-
-    #pill-linkedin {
-      top: 74%;
-      left: 29%;
-      transform: translate(-50%, -50%);
-          }
-
-    #pill-services {
-      top: 74%;
-      left: 71%;
-      transform: translate(-50%, -50%);
-          }
-
-    @media (max-width: 420px) {
-      #pill-call { top: 64%; left: 25%; }
-      #pill-book { top: 64%; left: 74%; }
-      #pill-linkedin { top: 73%; left: 26%; }
-      #pill-services { top: 73%; left: 73%; }
-      .orbit-pill { padding: 10px 13px; font-size: 12px; }
-    }
-
-    /* Center floating brand caption beneath 3D mark */
-    #brand-caption {
-      position: fixed;
-      left: 50%;
-      bottom: max(26px, env(safe-area-inset-bottom));
-      transform: translateX(-50%);
-      z-index: 12;
+    #dock-hint {
       text-align: center;
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity 0.4s ease;
+      font-size: 10.5px;
+      letter-spacing: 0.05em;
+      color: rgba(253, 246, 246, 0.54);
+      padding-bottom: 2px;
     }
 
-    #brand-caption.visible { opacity: 1; }
-
-    #brand-caption .cap-title {
-      font-size: 12px;
-      letter-spacing: 0.2em;
-      font-weight: 700;
-      text-transform: uppercase;
-      color: var(--cream);
-      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
-    }
-
-    #brand-caption .cap-sub {
-      font-size: 11px;
-      color: rgba(253, 246, 246, 0.72);
-      margin-top: 3px;
-      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
-    }
-
-    
-    .switcher {
-      display: inline-flex; align-items: center; gap: 2px; padding: 4px;
-      border-radius: 999px; background: var(--glass);
-      border: 1px solid var(--glass-border); backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px); pointer-events: auto;
-    }
-    .switcher a {
-      padding: 6px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
-      color: rgba(253,246,246,0.72); text-decoration: none; letter-spacing: 0.04em;
-    }
-    .switcher a.active { background: var(--red); color: var(--cream); }
-
-    /* Subtle tracking hint banner */
-    #hint-banner {
-      position: fixed;
-      top: max(62px, calc(env(safe-area-inset-top) + 48px));
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 14;
-      padding: 6px 14px;
-      border-radius: 999px;
-      background: rgba(0, 28, 56, 0.62);
-      border: 1px solid rgba(253, 246, 246, 0.16);
-      font-size: 11.5px;
-      color: rgba(253, 246, 246, 0.85);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity 0.35s ease;
-      white-space: nowrap;
-    }
-
-    #hint-banner.visible { opacity: 1; }
-
-    /* Services Quick Highlights Drawer */
+    /* Services Drawer */
     #services-sheet {
-      position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      z-index: 40;
-      max-height: 76vh;
-      background: rgba(0, 28, 56, 0.94);
-      border-top: 2px solid var(--red);
-      border-top-left-radius: 24px;
-      border-top-right-radius: 24px;
-      backdrop-filter: blur(22px);
-      -webkit-backdrop-filter: blur(22px);
-      padding: 18px 20px max(26px, env(safe-area-inset-bottom));
-      transform: translateY(105%);
-      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
-      overflow-y: auto;
-      box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.5);
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; max-height: 76dvh;
+      background: rgba(0, 28, 56, 0.96); border-top: 2px solid var(--red);
+      border-top-left-radius: 24px; border-top-right-radius: 24px;
+      padding: 16px 20px max(26px, env(safe-area-inset-bottom));
+      transform: translateY(105%); transition: transform 0.28s ease;
+      overflow-y: auto; box-shadow: 0 -16px 48px rgba(0,0,0,0.5);
     }
-
     #services-sheet.open { transform: translateY(0); }
-
-    .sheet-handle {
-      width: 40px;
-      height: 4px;
-      border-radius: 999px;
-      background: rgba(253, 246, 246, 0.25);
-      margin: 0 auto 14px;
-    }
-
-    .sheet-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 14px;
-    }
-
-    .sheet-header h2 {
-      font-size: 16px;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-    }
-
-    .sheet-close {
-      background: rgba(253, 246, 246, 0.12);
-      border: none;
-      color: var(--cream);
-      width: 32px;
-      height: 32px;
-      border-radius: 50%;
-      font-size: 18px;
-      cursor: pointer;
-    }
-
-    .service-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 10px;
-    }
-
-    .service-item {
-      padding: 13px 14px;
-      border-radius: 14px;
-      background: rgba(253, 246, 246, 0.06);
-      border: 1px solid rgba(253, 246, 246, 0.12);
-    }
-
-    .service-item h3 {
-      font-size: 13.5px;
-      font-weight: 650;
-      color: var(--cream);
-      margin-bottom: 4px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .service-item h3::before {
-      content: "";
-      width: 6px;
-      height: 6px;
-      border-radius: 2px;
-      background: var(--red);
-      flex-shrink: 0;
-    }
-
-    .service-item p {
-      font-size: 12.5px;
-      line-height: 1.48;
-      color: rgba(253, 246, 246, 0.72);
-    }
-
-    .sheet-cta {
-      display: flex;
-      gap: 10px;
-      margin-top: 16px;
-    }
-
-    .sheet-cta a {
-      flex: 1;
-      text-align: center;
-      padding: 12px;
-      border-radius: 12px;
-      font-size: 13px;
-      font-weight: 650;
-      text-decoration: none;
-    }
-
-    .cta-solid { background: var(--red); color: var(--cream); }
-    .cta-outline { border: 1px solid rgba(253, 246, 246, 0.35); color: var(--cream); }
-
-    @keyframes floatY {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(-7px); }
-    }
-
-    @keyframes orbitDriftA {
-      0%, 100% { margin-top: 0; }
-      50% { margin-top: -7px; }
-    }
-
-    @keyframes orbitDriftB {
-      0%, 100% { margin-top: 0; }
-      50% { margin-top: 7px; }
-    }
+    .sheet-handle { width: 38px; height: 4px; border-radius: 99px; background: rgba(253,246,246,0.25); margin: 0 auto 12px; }
+    .sheet-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .sheet-header h2 { font-size: 15.5px; font-weight: 700; }
+    .sheet-close { background: rgba(253,246,246,0.12); border: none; color: var(--cream); width: 30px; height: 30px; border-radius: 50%; font-size: 18px; cursor: pointer; }
+    .service-item { padding: 12px 13px; border-radius: 13px; background: rgba(253,246,246,0.06); border: 1px solid rgba(253,246,246,0.12); margin-bottom: 9px; }
+    .service-item h3 { font-size: 13px; font-weight: 650; margin-bottom: 3px; display: flex; align-items: center; gap: 7px; }
+    .service-item h3::before { content: ""; width: 6px; height: 6px; border-radius: 2px; background: var(--red); }
+    .service-item p { font-size: 12px; line-height: 1.45; color: rgba(253,246,246,0.72); }
   </style>
 </head>
 <body>
@@ -507,91 +243,43 @@
   <video id="camera-video" autoplay playsinline muted></video>
   <canvas id="three-canvas"></canvas>
 
-  <!-- Branded Splash & Camera Permission Trigger -->
+  <!-- Branded Splash -->
   <div id="splash">
-    <img class="splash-logo" src="./assets/equilayer-icon_reverse-cream_transparent.svg" alt="Equilayer Icon" />
+    <img class="splash-logo" src="./assets/equilayer-icon_reverse-cream_transparent.svg" alt="Equilayer" />
     <img class="splash-wordmark" src="./assets/equilayer-logo_reverse-cream_transparent.svg" alt="Equilayer" />
-    <div class="splash-sub" id="splash-sub">IT Consulting &amp; Cloud Solutions</div>
-    <p class="splash-desc">Experience our interactive 3D brand card right in your mobile camera. No app download needed.</p>
-    <button class="btn-primary" id="btn-launch">
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2">
-        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-        <circle cx="12" cy="13" r="4"/>
-      </svg>
-      Launch AR Experience
-    </button>
-    <div class="splash-note">Point at the printed Equilayer card or explore in Free View</div>
+    <div class="splash-sub">Option B · Live Orbits &amp; Carousel</div>
+    <p class="splash-desc">Steady official 3D logo with floating orbits. Drag or tilt your phone to inspect, and swipe the dock below.</p>
+    <button class="btn-primary" id="btn-launch">Launch AR Experience</button>
   </div>
 
   <!-- Minimal Top HUD -->
   <div id="hud-top">
     <div class="switcher">
-      <a href="./option-a.html">A · Glass</a>
-      <a class="active" href="./option-b.html">B · 3D Logo</a>
-      <a href="./option-c.html">C · Tabs</a>
+      <a href="./option-a.html">A</a>
+      <a class="active" href="./option-b.html">B</a>
+      <a href="./option-c.html">C</a>
+      <a href="./option-d.html">D</a>
+      <a href="./option-e.html">E</a>
+      <a href="./option-f.html">F</a>
+      <a href="./option-g.html">G</a>
     </div>
-    <button class="mode-pill" id="mode-toggle" title="Switch tracking mode">
-      <span class="status-dot" id="status-dot"></span>
-      <span id="mode-label">Recenter</span>
-    </button>
+    <button class="hud-btn" id="recenter-btn">Reset</button>
   </div>
 
-  <div id="hint-banner">Steady mode · Drag logo or rotate camera to tilt</div>
-
-  <!-- Orbiting Action Pills (Option B) -->
-  <div id="orbit-ui">
-    <a class="orbit-pill" id="pill-call" href="#">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
-        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/>
-      </svg>
-      <span id="pill-call-label">WhatsApp / Call</span>
-    </a>
-
-    <a class="orbit-pill" id="pill-book" href="#" target="_blank" rel="noopener">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
-        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
-        <line x1="16" y1="2" x2="16" y2="6"/>
-        <line x1="8" y1="2" x2="8" y2="6"/>
-        <line x1="3" y1="10" x2="21" y2="10"/>
-      </svg>
-      Book Consultation
-    </a>
-
-    <a class="orbit-pill" id="pill-linkedin" href="#" target="_blank" rel="noopener">
-      <svg viewBox="0 0 24 24" fill="currentColor">
-        <path d="M19 3A2 2 0 0 1 21 5V19A2 2 0 0 1 19 21H5A2 2 0 0 1 3 19V5A2 2 0 0 1 5 3H19M18.5 18.5V13.2A3.26 3.26 0 0 0 15.24 9.94C14.39 9.94 13.4 10.46 12.92 11.24V10.13H10.13V18.5H12.92V13.57C12.92 12.8 13.54 12.17 14.31 12.17A1.4 1.4 0 0 1 15.71 13.57V18.5H18.5M6.88 8.56A1.68 1.68 0 0 0 8.56 6.88C8.56 5.95 7.81 5.19 6.88 5.19A1.69 1.69 0 0 0 5.19 6.88C5.19 7.81 5.95 8.56 6.88 8.56M8.27 18.5V10.13H5.5V18.5H8.27Z"/>
-      </svg>
-      LinkedIn
-    </a>
-
-    <button class="orbit-pill" id="pill-services" type="button">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
-        <polygon points="12 2 2 7 12 12 22 7 12 2"/>
-        <polyline points="2 17 12 22 22 17"/>
-        <polyline points="2 12 12 17 22 12"/>
-      </svg>
-      Services
-    </button>
-  </div>
-
-  <!-- Minimal bottom caption -->
-  <div id="brand-caption">
-    <div class="cap-title" id="cap-title">Equilayer Technologies</div>
-    <div class="cap-sub" id="cap-sub">Salesforce · Full-Stack · Web Engineering · Surat, India</div>
+  <!-- Horizontal Scaling Train Carousel Dock -->
+  <div id="dock-shell">
+    <div id="carousel"></div>
+    <div id="dock-hint">Swipe to select · Tap center icon to open</div>
   </div>
 
   <!-- Services Quick Highlights Drawer -->
-  <div id="services-sheet" aria-hidden="true">
+  <div id="services-sheet">
     <div class="sheet-handle"></div>
     <div class="sheet-header">
       <h2>Services Quick Highlights</h2>
-      <button class="sheet-close" id="sheet-close" aria-label="Close">×</button>
+      <button class="sheet-close" id="sheet-close">×</button>
     </div>
-    <div class="service-grid" id="service-grid"></div>
-    <div class="sheet-cta">
-      <a class="cta-solid" id="sheet-book-btn" href="#" target="_blank" rel="noopener">Book Consultation</a>
-      <a class="cta-outline" id="sheet-web-btn" href="#" target="_blank" rel="noopener">Visit Website</a>
-    </div>
+    <div id="service-list"></div>
   </div>
 
   <script type="module">
@@ -600,51 +288,176 @@
     const CFG = window.EQUILAYER_CONFIG;
 
     // ------------------------------------------------------------------
-    // 1. Populate links & services dynamically from config.js
+    // 1. Monochrome Minimal SVG Line Icons (Zero Emojis)
     // ------------------------------------------------------------------
-    document.getElementById("splash-sub").textContent = CFG.tagline;
-    document.getElementById("cap-title").textContent = CFG.companyName;
-    document.getElementById("cap-sub").textContent = `${CFG.subTagline} · ${CFG.location}`;
+    const SVG_ICONS = {
+      phone:    '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>',
+      whatsapp: '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>',
+      calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+      linkedin: '<path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect x="2" y="9" width="4" height="12"/><circle cx="4" cy="4" r="2"/>',
+      layers:   '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
+      mail:     '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 6l-10 7L2 6"/>',
+      globe:    '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+      cloud:    '<path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/>',
+      link:     '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+      code:     '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
+      wrench:   '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+      bolt:     '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+      shield:   '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+      users:    '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>',
+      chart:    '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>',
+      star:     '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>'
+    };
 
-    const pillCall = document.getElementById("pill-call");
-    const pillCallLabel = document.getElementById("pill-call-label");
-    if (CFG.whatsappNumber) {
-      pillCall.href = `https://wa.me/${CFG.whatsappNumber}?text=${encodeURIComponent(CFG.whatsappPrefill)}`;
-      pillCall.target = "_blank";
-      pillCall.rel = "noopener";
-      pillCallLabel.textContent = "WhatsApp";
-    } else if (CFG.phoneNumber) {
-      pillCall.href = `tel:${CFG.phoneNumber}`;
-      pillCallLabel.textContent = "Call Us";
-    } else {
-      pillCall.href = `mailto:${CFG.email}?subject=${encodeURIComponent("Inquiry via Equilayer AR Card")}`;
-      pillCallLabel.textContent = "Email Us";
-    }
-
-    document.getElementById("pill-book").href = CFG.bookingUrl;
-    document.getElementById("pill-linkedin").href = CFG.linkedinUrl;
-    document.getElementById("sheet-book-btn").href = CFG.bookingUrl;
-    document.getElementById("sheet-web-btn").href = CFG.websiteUrl;
-
-    const serviceGrid = document.getElementById("service-grid");
+    const sList = document.getElementById("service-list");
     CFG.services.forEach(s => {
-      const card = document.createElement("div");
-      card.className = "service-item";
-      card.innerHTML = `<h3>${s.title}</h3><p>${s.desc}</p>`;
-      serviceGrid.appendChild(card);
+      const el = document.createElement("div");
+      el.className = "service-item";
+      el.innerHTML = `<h3>${s.title}</h3><p>${s.desc}</p>`;
+      sList.appendChild(el);
     });
-
     const sheet = document.getElementById("services-sheet");
-    document.getElementById("pill-services").addEventListener("click", () => sheet.classList.add("open"));
     document.getElementById("sheet-close").addEventListener("click", () => sheet.classList.remove("open"));
 
-    // ------------------------------------------------------------------
-    // 2. Build Exact 3D Extruded Equilayer Chevron Logo from Official SVG
-    // ------------------------------------------------------------------
-    function createEquilayer3DLogo() {
-      const group = new THREE.Group();
+    function executeAction(item) {
+      const a = item.action || "";
+      if (a === "services") { sheet.classList.add("open"); return; }
+      if (a === "book") { window.open(CFG.bookingUrl, "_blank", "noopener"); return; }
+      if (a === "linkedin") { window.open(CFG.linkedinUrl, "_blank", "noopener"); return; }
+      if (a === "website") { window.open(CFG.websiteUrl, "_blank", "noopener"); return; }
+      if (a === "email") { window.location.href = `mailto:${CFG.email}?subject=${encodeURIComponent("Inquiry via Equilayer AR Card")}`; return; }
+      if (a === "call") {
+        if (CFG.whatsappNumber) window.open(`https://wa.me/${CFG.whatsappNumber}?text=${encodeURIComponent(CFG.whatsappPrefill)}`, "_blank", "noopener");
+        else if (CFG.phoneNumber) window.location.href = `tel:${CFG.phoneNumber}`;
+        else window.location.href = `mailto:${CFG.email}?subject=${encodeURIComponent("Inquiry via Equilayer AR Card")}`;
+        return;
+      }
+      if (a.startsWith("http")) { window.open(a, "_blank", "noopener"); }
+    }
 
-      // Exact polygon coordinates from equilayer-icon_navy_transparent.svg (120x120)
+    // ------------------------------------------------------------------
+    // 2. Equalized-Gap Scaling "Train" Carousel (NO clipping, EXACT equal gaps!)
+    // ------------------------------------------------------------------
+    const items = CFG.dockItems || [
+      { label: "Email", icon: "mail", action: "email" },
+      { label: "Call", icon: "phone", action: "call" },
+      { label: "Book", icon: "calendar", action: "book", defaultCenter: true },
+      { label: "LinkedIn", icon: "linkedin", action: "linkedin" },
+      { label: "Services", icon: "layers", action: "services" }
+    ];
+
+    const SLOT = 84;
+    const BASE_CIRCLE = 60;
+    const VISUAL_GAP = 16; // Exact identical gap (px) between every adjacent button!
+
+    const carousel = document.getElementById("carousel");
+    const dockEls = [];
+
+    items.forEach((item, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "dock-item";
+      const innerSvg = SVG_ICONS[item.icon] || SVG_ICONS.star;
+      btn.innerHTML = `
+        <div class="dock-circle">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${innerSvg}</svg>
+        </div>
+        <span class="dock-label">${item.label}</span>
+      `;
+      btn.addEventListener("click", () => {
+        if (idx === selectedIndex) executeAction(item);
+        else scrollToItem(idx, true);
+      });
+      carousel.appendChild(btn);
+      dockEls.push(btn);
+    });
+
+    let selectedIndex = Math.max(0, items.findIndex(x => x.defaultCenter));
+    if (selectedIndex === -1) selectedIndex = Math.floor(items.length / 2);
+
+    function scrollToItem(idx, smooth = true) {
+      const el = dockEls[idx];
+      if (!el) return;
+      const targetLeft = el.offsetLeft - (carousel.clientWidth / 2) + (el.offsetWidth / 2);
+      carousel.scrollTo({ left: targetLeft, behavior: smooth ? "smooth" : "auto" });
+    }
+
+    // Smooth scale curve as a function of distance in slots from center
+    function scaleAt(absDist) {
+      return Math.max(0.52, 1.14 - 0.62 * Math.tanh(absDist * 0.62));
+    }
+
+    function updateCarouselScales() {
+      const scrollCenter = carousel.scrollLeft + carousel.clientWidth / 2;
+
+      // Compute exact scale & opacity for every item
+      const scales = [];
+      let closestIdx = 0;
+      let closestDist = Infinity;
+
+      dockEls.forEach((el, idx) => {
+        const elCenter = el.offsetLeft + el.offsetWidth / 2;
+        const distPx = elCenter - scrollCenter;
+        const absSlots = Math.abs(distPx) / SLOT;
+        const sc = scaleAt(absSlots);
+        scales.push(sc);
+
+        if (Math.abs(distPx) < closestDist) {
+          closestDist = Math.abs(distPx);
+          closestIdx = idx;
+        }
+      });
+
+      // Compute exact X offset so the edge-to-edge visual gap between EVERY pair
+      // of neighboring circles equals VISUAL_GAP (16px) — zero uneven gaps!
+      const shiftX = new Array(dockEls.length).fill(0);
+      // Right of closest item
+      for (let i = closestIdx + 1; i < dockEls.length; i++) {
+        const prevCenter = (i - 1 - closestIdx) * SLOT + shiftX[i - 1];
+        const prevRight = prevCenter + (BASE_CIRCLE * scales[i - 1]) / 2;
+        const idealCenter = prevRight + VISUAL_GAP + (BASE_CIRCLE * scales[i]) / 2;
+        const rawCenter = (i - closestIdx) * SLOT;
+        shiftX[i] = idealCenter - rawCenter;
+      }
+      // Left of closest item
+      for (let i = closestIdx - 1; i >= 0; i--) {
+        const nextCenter = (i + 1 - closestIdx) * SLOT + shiftX[i + 1];
+        const nextLeft = nextCenter - (BASE_CIRCLE * scales[i + 1]) / 2;
+        const idealCenter = nextLeft - VISUAL_GAP - (BASE_CIRCLE * scales[i]) / 2;
+        const rawCenter = (i - closestIdx) * SLOT;
+        shiftX[i] = idealCenter - rawCenter;
+      }
+
+      dockEls.forEach((el, idx) => {
+        const elCenter = el.offsetLeft + el.offsetWidth / 2;
+        const absSlots = Math.abs(elCenter - scrollCenter) / SLOT;
+        const sc = scales[idx];
+        const opacity = Math.max(0.40, 1.0 - Math.min(absSlots, 3) * 0.21);
+        const liftY = Math.max(0, 8 - Math.min(absSlots, 1.2) * 7);
+
+        el.style.transform = `translate(${shiftX[idx].toFixed(1)}px, ${-liftY.toFixed(1)}px) scale(${sc.toFixed(3)})`;
+        el.style.opacity = opacity.toFixed(2);
+        el.classList.toggle("selected", idx === closestIdx);
+      });
+
+      selectedIndex = closestIdx;
+    }
+
+    let ticking = false;
+    carousel.addEventListener("scroll", () => {
+      if (!ticking) {
+        ticking = true;
+        requestAnimationFrame(() => { updateCarouselScales(); ticking = false; });
+      }
+    }, { passive: true });
+
+    // ------------------------------------------------------------------
+    // 3. Official 3D Equilayer Logo (Steady + Drag/Gyro Movable)
+    //    + Auto-Floating Thin Orbital Wireframe Rings & Glowing Nodes
+    //    Auto-framed cleanly in the visible space ABOVE the dock!
+    // ------------------------------------------------------------------
+    function createOfficialEquilayer3DLogo() {
+      const group = new THREE.Group();
       const lowerPts = [
         [22.63,45.01],[22.63,54.73],[22.63,59.90],[22.63,75.00],[22.63,84.54],[22.63,89.89],
         [60.00,105.00],[97.37,89.89],[97.37,74.99],[60.01,90.09],[37.54,81.02],[37.54,65.93],
@@ -653,276 +466,182 @@
       const upperPts = [
         [22.63,15.01],[22.63,29.90],[60.00,45.00],[97.37,29.90],[97.37,15.00],[60.01,30.10]
       ];
-
-      function toShape(pts) {
+      const toShape = pts => {
         const s = new THREE.Shape();
-        const scale = 0.018;
+        const sc = 0.022;
         pts.forEach(([x, y], i) => {
-          // Flip Y to match Three.js coordinate system and center around (60, 60)
-          const px = (x - 60) * scale;
-          const py = -(y - 60) * scale;
-          if (i === 0) s.moveTo(px, py);
-          else s.lineTo(px, py);
+          const px = (x - 60) * sc;
+          const py = -(y - 60) * sc;
+          if (i === 0) s.moveTo(px, py); else s.lineTo(px, py);
         });
         s.closePath();
         return s;
-      }
-
-      const extrudeOpts = {
-        depth: 0.24,
-        bevelEnabled: true,
-        bevelThickness: 0.035,
-        bevelSize: 0.025,
-        bevelSegments: 4
       };
+      const ext = { depth: 0.24, bevelEnabled: true, bevelThickness: 0.032, bevelSize: 0.02, bevelSegments: 4 };
 
-      // Lower double chevron in polished Brand Navy with subtle clearcoat
-      const lowerGeo = new THREE.ExtrudeGeometry(toShape(lowerPts), extrudeOpts);
-      lowerGeo.translate(0, 0, -extrudeOpts.depth / 2);
-      const lowerMat = new THREE.MeshPhysicalMaterial({
-        color: new THREE.Color("#0A4A85"),
-        metalness: 0.55,
-        roughness: 0.22,
-        clearcoat: 0.85,
-        clearcoatRoughness: 0.12,
-        emissive: new THREE.Color("#001A33"),
-        emissiveIntensity: 0.35
-      });
-      const lowerMesh = new THREE.Mesh(lowerGeo, lowerMat);
-      group.add(lowerMesh);
+      const lowerGeo = new THREE.ExtrudeGeometry(toShape(lowerPts), ext);
+      lowerGeo.translate(0, 0, -ext.depth / 2);
+      group.add(new THREE.Mesh(lowerGeo, new THREE.MeshPhysicalMaterial({
+        color: "#0A4B88", metalness: 0.62, roughness: 0.18, clearcoat: 0.92, clearcoatRoughness: 0.08
+      })));
 
-      // Upper chevron in Equilayer Red with crisp metallic sheen
-      const upperGeo = new THREE.ExtrudeGeometry(toShape(upperPts), extrudeOpts);
-      upperGeo.translate(0, 0, -extrudeOpts.depth / 2);
-      const upperMat = new THREE.MeshPhysicalMaterial({
-        color: new THREE.Color("#D40822"),
-        metalness: 0.45,
-        roughness: 0.20,
-        clearcoat: 0.9,
-        clearcoatRoughness: 0.1,
-        emissive: new THREE.Color("#450008"),
-        emissiveIntensity: 0.3
-      });
-      const upperMesh = new THREE.Mesh(upperGeo, upperMat);
-      group.add(upperMesh);
+      const upperGeo = new THREE.ExtrudeGeometry(toShape(upperPts), ext);
+      upperGeo.translate(0, 0, -ext.depth / 2);
+      group.add(new THREE.Mesh(upperGeo, new THREE.MeshPhysicalMaterial({
+        color: "#D60A24", metalness: 0.48, roughness: 0.16, clearcoat: 0.94, clearcoatRoughness: 0.06
+      })));
 
-      // Subtle bright cream edge outlines for extra AR legibility in bright rooms
-      const edgeMat = new THREE.LineBasicMaterial({ color: 0xfdf6f6, transparent: true, opacity: 0.52 });
+      const edgeMat = new THREE.LineBasicMaterial({ color: 0xfdf6f6, transparent: true, opacity: 0.72 });
       group.add(new THREE.LineSegments(new THREE.EdgesGeometry(lowerGeo, 28), edgeMat));
       group.add(new THREE.LineSegments(new THREE.EdgesGeometry(upperGeo, 28), edgeMat));
-
-      // Orbital tech rings around the floating 3D logo
-      const ringGeo1 = new THREE.TorusGeometry(1.52, 0.012, 12, 96);
-      const ringMat1 = new THREE.MeshBasicMaterial({ color: 0xfdf6f6, transparent: true, opacity: 0.36 });
-      const ring1 = new THREE.Mesh(ringGeo1, ringMat1);
-      ring1.rotation.x = Math.PI * 0.40;
-      ring1.rotation.y = Math.PI * 0.12;
-      group.add(ring1);
-
-      const ringGeo2 = new THREE.TorusGeometry(1.78, 0.008, 12, 96);
-      const ringMat2 = new THREE.MeshBasicMaterial({ color: 0xc5001a, transparent: true, opacity: 0.48 });
-      const ring2 = new THREE.Mesh(ringGeo2, ringMat2);
-      ring2.rotation.x = Math.PI * 0.58;
-      ring2.rotation.z = -Math.PI * 0.15;
-      group.add(ring2);
-
-      // Delicate orbiting data nodes
-      const nodeGeo = new THREE.SphereGeometry(0.05, 16, 16);
-      const nodeMatCream = new THREE.MeshBasicMaterial({ color: 0xfdf6f6 });
-      const nodeMatRed = new THREE.MeshBasicMaterial({ color: 0xff2a45 });
-      const nodes = [];
-      for (let i = 0; i < 6; i++) {
-        const m = new THREE.Mesh(nodeGeo, i % 2 === 0 ? nodeMatCream : nodeMatRed);
-        m.userData = { angle: (i / 6) * Math.PI * 2, radius: 1.52 + (i % 2) * 0.26, tilt: (i % 2 === 0 ? 1 : -1) * 0.35 };
-        nodes.push(m);
-        group.add(m);
-      }
-
-      // Soft ambient particle halo
-      const pCount = 65;
-      const pPositions = new Float32Array(pCount * 3);
-      for (let i = 0; i < pCount; i++) {
-        const r = 1.9 + Math.random() * 1.4;
-        const theta = Math.random() * Math.PI * 2;
-        const phi = Math.acos(2 * Math.random() - 1);
-        pPositions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-        pPositions[i * 3 + 1] = r * Math.cos(phi) * 0.7;
-        pPositions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
-      }
-      const pGeo = new THREE.BufferGeometry();
-      pGeo.setAttribute("position", new THREE.BufferAttribute(pPositions, 3));
-      const pMat = new THREE.PointsMaterial({ color: 0xfdf6f6, size: 0.032, transparent: true, opacity: 0.52 });
-      const particles = new THREE.Points(pGeo, pMat);
-      group.add(particles);
-
-      group.userData = { ring1, ring2, nodes, particles, upperMesh };
       return group;
     }
 
-    // ------------------------------------------------------------------
-    // 3. Three.js Scene (Hybrid Camera Overlay + MindAR Target Sync)
-    // ------------------------------------------------------------------
     const canvas = document.getElementById("three-canvas");
-    const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "high-performance" });
+    const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(window.innerWidth, window.innerHeight);
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
-    camera.position.set(0, 0.2, 5.2);
+    const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 100);
 
-    // Balanced studio lighting for crisp metallic bevels
-    scene.add(new THREE.AmbientLight(0xfdf6f6, 1.35));
-    const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
-    keyLight.position.set(3, 5, 5);
-    scene.add(keyLight);
-    const rimLight = new THREE.DirectionalLight(0xc5001a, 1.15);
-    rimLight.position.set(-4, 2, -2);
-    scene.add(rimLight);
-    const fillLight = new THREE.DirectionalLight(0x6db3f2, 1.0);
-    fillLight.position.set(0, -3, 3);
-    scene.add(fillLight);
+    scene.add(new THREE.AmbientLight(0xfdf6f6, 1.55));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.4); keyLight.position.set(4, 6, 6); scene.add(keyLight);
+    const rimLight = new THREE.DirectionalLight(0xc5001a, 1.3); rimLight.position.set(-4, 2, -3); scene.add(rimLight);
+    const fillLight = new THREE.DirectionalLight(0x88c8ff, 1.0); fillLight.position.set(0, -4, 4); scene.add(fillLight);
 
-    const logoGroup = createEquilayer3DLogo();
-    logoGroup.position.set(0, 0.72, 0);
-	logoGroup.scale.setScalar(0.75);
-    scene.add(logoGroup);
+    const heroGroup = new THREE.Group();
+    scene.add(heroGroup);
 
-    // Interactive touch/mouse drag & subtle gyroscope tilt
+    const logoGroup = createOfficialEquilayer3DLogo();
+    heroGroup.add(logoGroup);
+
+    const orbitGroup = new THREE.Group();
+    heroGroup.add(orbitGroup);
+
+    const ring1 = new THREE.Mesh(
+      new THREE.TorusGeometry(1.52, 0.008, 12, 128),
+      new THREE.MeshBasicMaterial({ color: 0xfdf6f6, transparent: true, opacity: 0.44 })
+    );
+    ring1.rotation.x = Math.PI * 0.41; ring1.rotation.y = 0.22;
+    orbitGroup.add(ring1);
+
+    const ring2 = new THREE.Mesh(
+      new THREE.TorusGeometry(1.78, 0.006, 12, 128),
+      new THREE.MeshBasicMaterial({ color: 0xc5001a, transparent: true, opacity: 0.58 })
+    );
+    ring2.rotation.x = Math.PI * 0.58; ring2.rotation.z = -0.24;
+    orbitGroup.add(ring2);
+
+    const nodeGeo = new THREE.SphereGeometry(0.04, 16, 16);
+    const matCream = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const matRed = new THREE.MeshBasicMaterial({ color: 0xff3b52 });
+    const nodes = [];
+    for (let i = 0; i < 6; i++) {
+      const m = new THREE.Mesh(nodeGeo, i % 2 === 0 ? matCream : matRed);
+      m.userData = {
+        baseAngle: (i / 6) * Math.PI * 2,
+        radius: i % 2 === 0 ? 1.52 : 1.78,
+        speed: i % 2 === 0 ? 0.42 : -0.34,
+        tiltY: i % 2 === 0 ? 0.40 : -0.44
+      };
+      nodes.push(m);
+      orbitGroup.add(m);
+    }
+
+    // Automatically frame the 3D hero cleanly in the safe area between top HUD & bottom dock
+    function layoutViewport() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      renderer.setSize(w, h);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+
+      // Pull back gracefully on narrow portrait phones so orbit rings NEVER clip side edges
+      const isNarrow = w / h < 0.65;
+      camera.position.set(0, 0.0, isNarrow ? 6.4 : 5.7);
+      heroGroup.position.set(0, isNarrow ? 0.48 : 0.44, 0);
+      heroGroup.scale.setScalar(isNarrow ? 0.86 : 0.94);
+
+      scrollToItem(selectedIndex, false);
+      updateCarouselScales();
+    }
+    window.addEventListener("resize", layoutViewport);
+
+    // Logo Drag + Gyro State (Logo stays dead-steady when idle!)
+    let targetRotX = 0, targetRotY = 0;
+    let gyroX = 0, gyroY = 0, baseG = null, baseB = null;
     let dragging = false, lastX = 0, lastY = 0;
-    let targetRotY = 0, targetRotX = 0;
-    let gyroX = 0, gyroY = 0;
 
     canvas.addEventListener("pointerdown", e => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
-    window.addEventListener("pointerup", () => { dragging = false; });
     window.addEventListener("pointermove", e => {
       if (!dragging) return;
-      const dx = e.clientX - lastX;
-      const dy = e.clientY - lastY;
-      targetRotY += dx * 0.011;
-      targetRotX = Math.max(-0.55, Math.min(0.65, targetRotX + dy * 0.008));
+      targetRotY += (e.clientX - lastX) * 0.011;
+      targetRotX += (e.clientY - lastY) * 0.011;
       lastX = e.clientX; lastY = e.clientY;
     });
+    window.addEventListener("pointerup", () => { dragging = false; });
+    window.addEventListener("pointercancel", () => { dragging = false; });
 
-    window.addEventListener("resize", () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
+    document.getElementById("recenter-btn").addEventListener("click", () => {
+      targetRotX = 0; targetRotY = 0;
+      baseG = null; baseB = null; gyroX = 0; gyroY = 0;
+      scrollToItem(Math.max(0, items.findIndex(x => x.defaultCenter)), true);
     });
 
-    // Place orbital nodes once in crisp balanced static positions
-    (function positionStaticNodes() {
-      const { nodes } = logoGroup.userData;
-      nodes.forEach((n) => {
-        const a = n.userData.angle;
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+
+      // 1. LOGO: Strictly steady — responds ONLY to user drag or phone gyro
+      logoGroup.rotation.y += (targetRotY + gyroY - logoGroup.rotation.y) * 0.14;
+      logoGroup.rotation.x += (targetRotX + gyroX - logoGroup.rotation.x) * 0.14;
+
+      // 2. ORBIT RINGS & NODES: Always gently floating/orbiting automatically
+      ring1.rotation.z = t * 0.22;
+      ring2.rotation.z = -t * 0.18;
+      orbitGroup.position.y = Math.sin(t * 1.1) * 0.035;
+      nodes.forEach(n => {
+        const a = n.userData.baseAngle + t * n.userData.speed;
         n.position.set(
           Math.cos(a) * n.userData.radius,
-          Math.sin(a * 1.2) * n.userData.tilt,
+          Math.sin(a) * n.userData.tiltY,
           Math.sin(a) * n.userData.radius
         );
       });
-    })();
 
-    // STEADY MODE: Moves ONLY when the user drags or rotates the camera/phone
-    function animateLogo() {
-      logoGroup.rotation.y += (targetRotY + gyroY - logoGroup.rotation.y) * 0.14;
-      logoGroup.rotation.x += (targetRotX + gyroX - logoGroup.rotation.x) * 0.14;
-    }
-
-    const clock = new THREE.Clock();
-    function renderLoop() {
-      requestAnimationFrame(renderLoop);
-      animateLogo(clock.getElapsedTime());
       renderer.render(scene, camera);
     }
 
-    // ------------------------------------------------------------------
-    // 4. Camera + Optional MindAR Image Tracking (Hybrid Mode C)
-    // ------------------------------------------------------------------
-    const videoEl = document.getElementById("camera-video");
-    const statusDot = document.getElementById("status-dot");
-    const modeLabel = document.getElementById("mode-label");
-    const hintBanner = document.getElementById("hint-banner");
-    let mindActive = false;
-
-    async function startCameraOverlay() {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        modeLabel.textContent = "3D Preview";
-        hintBanner.textContent = "Drag to rotate 3D Equilayer logo · Camera preview needs HTTPS";
-        return;
-      }
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
-          audio: false
-        });
-        videoEl.srcObject = stream;
-        await videoEl.play();
-        videoEl.classList.add("active");
-        modeLabel.textContent = "Recenter";
-      } catch (err) {
-        modeLabel.textContent = "3D Preview";
-        hintBanner.textContent = "Camera blocked — showing interactive 3D preview";
-      }
-    }
-
-    async function tryEnableGyro() {
-      if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
-        try { await DeviceOrientationEvent.requestPermission(); } catch (_) {}
-      }
-      let baseG = null, baseB = null;
-      window.addEventListener("deviceorientation", e => {
-        if (e.gamma === null || e.beta === null) return;
-        if (baseG === null) { baseG = e.gamma; baseB = e.beta; }
-        gyroY = THREE.MathUtils.clamp(((e.gamma - baseG) / 40) * 0.45, -0.45, 0.45);
-        gyroX = THREE.MathUtils.clamp((-(e.beta - baseB) / 40) * 0.32, -0.32, 0.32);
-      });
-      window.__resetGyroBase = () => { baseG = null; baseB = null; gyroX = 0; gyroY = 0; };
-    }
-
-    async function checkMindTargetExists() {
-      try {
-        const res = await fetch(CFG.mindTargetPath, { method: "HEAD" });
-        return res.ok;
-      } catch (_) {
-        return false;
-      }
-    }
-
-    // Launch handler (user gesture required for camera + iOS gyroscope permissions)
     document.getElementById("btn-launch").addEventListener("click", async () => {
       document.getElementById("splash").classList.add("hidden");
       document.getElementById("hud-top").classList.add("visible");
-      document.getElementById("orbit-ui").classList.add("visible");
-      document.getElementById("brand-caption").classList.add("visible");
-      hintBanner.classList.add("visible");
+      document.getElementById("dock-shell").classList.add("visible");
 
-      renderLoop();
-      await tryEnableGyro();
-      await startCameraOverlay();
+      requestAnimationFrame(() => layoutViewport());
+      animate();
 
-      // Check if compiled MindAR marker exists for card-locked tracking
-      if (CFG.trackingMode !== "free") {
-        const hasMind = await checkMindTargetExists();
-        if (hasMind) {
-          mindActive = true;
-          modeLabel.textContent = "Recenter";
-          statusDot.classList.remove("searching");
-          hintBanner.textContent = "Card-anchored target loaded · Drag or tilt to explore";
-        } else {
-          statusDot.classList.remove("searching");
-          modeLabel.textContent = "Recenter";
-          hintBanner.textContent = "Steady mode · Drag logo or rotate camera to tilt";
-        }
+      if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+        try { await DeviceOrientationEvent.requestPermission(); } catch (_) {}
       }
-    });
+      window.addEventListener("deviceorientation", e => {
+        if (e.gamma === null || e.beta === null) return;
+        if (baseG === null) { baseG = e.gamma; baseB = e.beta; }
+        gyroY = THREE.MathUtils.clamp(((e.gamma - baseG) / 42) * 0.42, -0.42, 0.42);
+        gyroX = THREE.MathUtils.clamp((-(e.beta - baseB) / 42) * 0.30, -0.30, 0.30);
+      });
 
-    // Toggle hint text gently on mode tap
-    document.getElementById("mode-toggle").addEventListener("click", () => {
-      targetRotY = 0;
-      targetRotX = 0;
-      if (window.__resetGyroBase) window.__resetGyroBase();
-      hintBanner.textContent = "View recentered · Drag to rotate";
+      const video = document.getElementById("camera-video");
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        try {
+          video.srcObject = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false
+          });
+          await video.play();
+          video.classList.add("active");
+        } catch (_) {}
+      }
     });
   </script>
 </body>
