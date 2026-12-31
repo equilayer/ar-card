@@ -16,17 +16,13 @@ window.EQUILAYER_CONFIG = {
   linkedinUrl: "https://www.linkedin.com/company/equilayer-technologies/",
 
   // Optional: Add your phone / WhatsApp number in international format (no spaces or +)
-  // Example: "919876543210". When empty, button opens contact email/page instead.
+  // Example: "919876543210". When empty, Call button opens contact email instead.
   phoneNumber: "",
   whatsappNumber: "",
   whatsappPrefill: "Hi Equilayer team, I scanned your AR visiting card and would like to connect.",
 
   // Optional: Replace with your Calendly / Cal.com link anytime
   bookingUrl: "https://equilayer.com/contact/",
-
-  // Tracking mode: "hybrid" (recommended), "image" (strictly card-locked), or "free" (camera overlay only)
-  trackingMode: "hybrid",
-  mindTargetPath: "./targets.mind",
 
   // Brand Palette (from official Equilayer Logo Usage Guide)
   colors: {
@@ -36,37 +32,24 @@ window.EQUILAYER_CONFIG = {
   },
 
   // ------------------------------------------------------------------
-  // OPTION G — Double Interlocking Ribbons (MAX 10 buttons per ribbon!)
-  // Font size, icon size, and segment spacing auto-adjust automatically.
+  // OPTION B — Bottom Horizontal "Train" Carousel Buttons
+  // Add or remove as many items as you like! Scaling & snap adjust automatically.
   //
-  // Available built-in monochrome vector icons (no emojis):
-  //   "phone" | "whatsapp" | "calendar" | "linkedin" | "layers" | "mail"
+  // Available monochrome SVG icons (zero emojis):
+  //   "mail" | "phone" | "whatsapp" | "calendar" | "linkedin" | "layers"
   //   "globe" | "cloud" | "link" | "code" | "wrench" | "bolt"
   //   "shield" | "users" | "chart" | "star"
   //
-  // action values:
-  //   "call"     -> WhatsApp if set, else tel: if set, else mailto:
-  //   "book"     -> bookingUrl
-  //   "linkedin" -> linkedinUrl
-  //   "website"  -> websiteUrl
-  //   "email"    -> mailto:email
-  //   "services" -> Opens Services Quick Highlights drawer
-  //   Or any full https://... URL or "toast:Short description text"
+  // action values: "email" | "call" | "book" | "linkedin" | "services" | "website"
+  //                or any full https://... URL
   // ------------------------------------------------------------------
-  ribbons: {
-    action: [
-      { label: "Call", icon: "phone", action: "call" },
-      { label: "Book", icon: "calendar", action: "book" },
-      { label: "LinkedIn", icon: "linkedin", action: "linkedin" },
-      { label: "Services", icon: "layers", action: "services" }
-    ],
-    tech: [
-      { label: "Salesforce", icon: "cloud", action: "toast:End-to-end Salesforce CRM implementation, customization, and Industry Clouds." },
-      { label: "APIs", icon: "link", action: "toast:Clean, secure integrations connecting Salesforce with ERPs, finance, and marketing tools." },
-      { label: "Full-Stack", icon: "code", action: "toast:Scalable full-stack web applications and responsive digital experiences." },
-      { label: "Support", icon: "wrench", action: "toast:Proactive org health checks, troubleshooting, and continuous enhancements." }
-    ]
-  },
+  dockItems: [
+    { label: "Email",    icon: "mail",     action: "email" },
+    { label: "Call",     icon: "phone",    action: "call" },
+    { label: "Book",     icon: "calendar", action: "book", defaultCenter: true },
+    { label: "LinkedIn", icon: "linkedin", action: "linkedin" },
+    { label: "Services", icon: "layers",   action: "services" }
+  ],
 
   // Services sourced from www.equilayer.com
   services: [
