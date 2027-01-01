@@ -287,9 +287,9 @@
     for(let i=0;i<nodeCount;i++) for(let j=i+1;j<nodeCount;j++) if(pts[i].distanceTo(pts[j])<0.98){ lineVerts.push(pts[i].x,pts[i].y,pts[i].z,pts[j].x,pts[j].y,pts[j].z); }
     const meshNet=new THREE.Group();
     const nGeo=new THREE.BufferGeometry(); nGeo.setAttribute("position",new THREE.BufferAttribute(nodePos,3));
-    meshNet.add(new THREE.Points(nGeo,new THREE.PointsMaterial({color:0xbae6fd,size:0.052,transparent:true,opacity:0.85,blending:THREE.AdditiveBlending,depthWrite:false})));
+    //meshNet.add(new THREE.Points(nGeo,new THREE.PointsMaterial({color:0xbae6fd,size:0.052,transparent:true,opacity:0.85,blending:THREE.AdditiveBlending,depthWrite:false}))); //--Commented
     const lGeo=new THREE.BufferGeometry(); lGeo.setAttribute("position",new THREE.Float32BufferAttribute(lineVerts,3));
-    meshNet.add(new THREE.LineSegments(lGeo,new THREE.LineBasicMaterial({color:0x7dd3fc,transparent:true,opacity:0.24,blending:THREE.AdditiveBlending})));
+    //meshNet.add(new THREE.LineSegments(lGeo,new THREE.LineBasicMaterial({color:0x7dd3fc,transparent:true,opacity:0.24,blending:THREE.AdditiveBlending}))); //--Commented
     root.add(meshNet);
 
     // 2. Segmented Telemetry HUD Arcs + Degree Ticks (0°, 90°, 180°, 270°)
