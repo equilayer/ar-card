@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>Equilayer — Option N: Tactical FPS Loadout AR</title>
+  <meta name="theme-color" content="#00162B" />
+  <link rel="icon" type="image/svg+xml" href="./assets/equilayer-icon_navy_transparent.svg" />
+  <script type="importmap">
+    { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+  </script>
+  <script src="./config.js"></script>
+  <style>
+    :root { --navy:#002C54; --navy-deep:#060c14; --red:#C5001A; --red-glow:#ff2a4b; --cream:#FDF6F6; --cyan:#22d3ee; --dock-slot:84px; }
+    * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+    html,body { width:100%; height:100dvh; overflow:hidden; font-family:ui-monospace,"SFMono-Regular",Menlo,"Segoe UI",Inter,sans-serif; background:var(--navy-deep); color:var(--cream); touch-action:manipulation; }
+    #ambient-bg { position:fixed; inset:0; z-index:0; background:radial-gradient(circle at 50% 38%,rgba(34,211,238,0.16),transparent 46%),radial-gradient(circle at 50% 72%,rgba(197,0,26,0.18),transparent 48%),linear-gradient(170deg,#050b12,#0b1929 56%,#04080e); }
+    #scanlines { position:fixed; inset:0; z-index:2; pointer-events:none; background:repeating-linear-gradient(180deg,rgba(255,255,255,0.018) 0px,rgba(255,255,255,0.018) 1px,transparent 1px,transparent 4px); }
+    #camera-video { position:fixed; inset:0; width:100%; height:100%; object-fit:cover; z-index:1; opacity:0; transition:opacity .4s; }
+    #camera-video.active { opacity:0.86; }
+    #three-canvas { position:fixed; inset:0; width:100%; height:100%; z-index:3; touch-action:none; cursor:grab; }
+
+    /* Tactical HUD Corner Brackets */
+    #tactical-frame { position:fixed; inset:0; z-index:10; pointer-events:none; opacity:0; transition:opacity .4s; }
+    #tactical-frame.visible { opacity:1; }
+    .bracket { position:absolute; width:26px; height:26px; border:2px solid rgba(34,211,238,.55); }
+    .b-tl { top:max(58px,calc(env(safe-area-inset-top) + 46px)); left:14px; border-right:none; border-bottom:none; }
+    .b-tr { top:max(58px,calc(env(safe-area-inset-top) + 46px)); right:14px; border-left:none; border-bottom:none; }
+    .b-bl { bottom:calc(138px + env(safe-area-inset-bottom)); left:14px; border-right:none; border-top:none; }
+    .b-br { bottom:calc(138px + env(safe-area-inset-bottom)); right:14px; border-left:none; border-top:none; }
+    .hud-tag { position:absolute; font-size:9.5px; letter-spacing:.18em; text-transform:uppercase; color:rgba(34,211,238,.82); }
+    .tag-top { top:max(61px,calc(env(safe-area-inset-top) + 49px)); left:50%; transform:translateX(-50%); background:rgba(6,12,20,.72); padding:2px 10px; border:1px solid rgba(34,211,238,.35); }
+    .tag-bot { bottom:calc(141px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); color:rgba(253,246,246,.62); white-space:nowrap; }
+
+    #splash { position:fixed; inset:0; z-index:40; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:28px; text-align:center; background:linear-gradient(170deg,#081524,#04080e); transition:opacity .35s,visibility .35s; }
+    #splash.hidden { opacity:0; visibility:hidden; pointer-events:none; }
+    .splash-logo { width:58px; height:58px; margin-bottom:14px; }
+    .splash-wordmark { width:min(240px,68vw); margin-bottom:12px; }
+    .splash-sub { font-size:11.5px; letter-spacing:.22em; text-transform:uppercase; color:var(--cyan); margin-bottom:10px; }
+    .splash-desc { max-width:310px; font-size:13px; line-height:1.5; color:rgba(253,246,246,.72); margin-bottom:24px; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif; }
+    .btn-primary { background:var(--red); color:var(--cream); border:none; padding:14px 30px; font-size:13.5px; font-weight:750; letter-spacing:.12em; text-transform:uppercase; cursor:pointer; clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px); box-shadow:0 10px 26px rgba(197,0,26,.45); }
+
+    #hud-top { position:fixed; top:max(12px,env(safe-area-inset-top)); left:12px; right:12px; z-index:25; display:flex; justify-content:space-between; align-items:center; gap:6px; opacity:0; transition:opacity .3s; }
+    #hud-top.visible { opacity:1; }
+    .switcher { display:inline-flex; gap:2px; padding:3px; border-radius:4px; background:rgba(6,12,20,.82); border:1px solid rgba(34,211,238,.32); backdrop-filter:blur(12px); overflow-x:auto; max-width:calc(100% - 72px); scrollbar-width:none; }
+    .switcher::-webkit-scrollbar { display:none; }
+    .switcher a { padding:5px 7px; border-radius:2px; font-size:10px; font-weight:700; color:rgba(253,246,246,.7); text-decoration:none; flex-shrink:0; }
+    .switcher a.active { background:var(--red); color:#fff; }
+    .hud-btn { padding:6px 12px; border-radius:2px; background:rgba(6,12,20,.82); border:1px solid rgba(34,211,238,.38); color:var(--cream); font-size:10.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; cursor:pointer; backdrop-filter:blur(12px); flex-shrink:0; }
+
+    /* Loadout Intel Toast */
+    #intel-toast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(168px + env(safe-area-inset-bottom)); z-index:24; width:min(330px,calc(100% - 32px)); padding:10px 14px; background:rgba(6,14,24,.94); border-left:3px solid var(--red-glow); border-top:1px solid rgba(34,211,238,.45); border-right:1px solid rgba(34,211,238,.25); border-bottom:1px solid rgba(34,211,238,.25); font-size:12px; line-height:1.45; color:var(--cream); display:none; backdrop-filter:blur(12px); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif; }
+    #intel-toast.show { display:block; }
+    #intel-toast strong { color:var(--cyan); text-transform:uppercase; letter-spacing:.06em; font-size:11px; }
+
+    /* Tactical Chamfered Scaling Train Carousel Dock */
+    #dock-shell { position:fixed; left:0; right:0; bottom:0; z-index:20; padding:0 0 max(12px,env(safe-area-inset-bottom)); background:linear-gradient(180deg,rgba(4,8,14,0) 0%,rgba(4,8,14,.72) 26%,rgba(4,8,14,.94) 100%); backdrop-filter:blur(14px); border-top:1px solid rgba(34,211,238,.25); opacity:0; transform:translateY(20px); transition:opacity .38s,transform .38s; }
+    #dock-shell.visible { opacity:1; transform:translateY(0); }
+    #carousel { display:flex; align-items:center; overflow-x:auto; scroll-snap-type:x mandatory; scroll-behavior:smooth; scrollbar-width:none; padding:28px calc(50vw - (var(--dock-slot)/2)) 10px; gap:0; }
+    #carousel::-webkit-scrollbar { display:none; }
+    .dock-item { flex:0 0 var(--dock-slot); display:flex; flex-direction:column; align-items:center; gap:7px; scroll-snap-align:center; scroll-snap-stop:always; background:none; border:none; color:var(--cream); cursor:pointer; transform-origin:center center; will-change:transform,opacity; }
+    .dock-circle { width:56px; height:56px; display:flex; align-items:center; justify-content:center; background:rgba(16,28,44,.82); border:1.5px solid rgba(34,211,238,.42); clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px); box-shadow:0 8px 18px rgba(0,0,0,.42); }
+    .dock-circle svg { width:22px; height:22px; stroke:var(--cream); }
+    .dock-label { font-size:10.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:rgba(253,246,246,.76); white-space:nowrap; }
+    .dock-item.selected .dock-circle { background:rgba(197,0,26,.34); border:2px solid var(--red-glow); box-shadow:0 0 22px rgba(255,42,75,.55); }
+    .dock-item.selected .dock-label { color:#fff; font-weight:800; }
+    #dock-hint { text-align:center; font-size:9.5px; letter-spacing:.12em; text-transform:uppercase; color:rgba(34,211,238,.62); }
+
+    /* Services Drawer */
+    #services-sheet { position:fixed; left:0; right:0; bottom:0; z-index:50; max-height:76dvh; background:rgba(6,14,24,.97); border-top:2px solid var(--red-glow); padding:16px 20px max(26px,env(safe-area-inset-bottom)); transform:translateY(105%); transition:transform .28s; overflow-y:auto; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif; }
+    #services-sheet.open { transform:translateY(0); }
+    .sheet-handle { width:38px; height:4px; border-radius:2px; background:rgba(34,211,238,.35); margin:0 auto 12px; }
+    .sheet-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+    .sheet-close { background:rgba(253,246,246,.12); border:1px solid rgba(34,211,238,.35); color:var(--cream); width:30px; height:30px; font-size:18px; cursor:pointer; }
+    .service-item { padding:12px 13px; background:rgba(34,211,238,.06); border-left:3px solid var(--red-glow); border-top:1px solid rgba(34,211,238,.18); margin-bottom:9px; }
+    .service-item h3 { font-size:13px; font-weight:700; margin-bottom:3px; }
+    .service-item p { font-size:12px; line-height:1.45; color:rgba(253,246,246,.72); }
+  </style>
+</head>
+<body>
+  <div id="ambient-bg"></div>
+  <video id="camera-video" autoplay playsinline muted></video>
+  <div id="scanlines"></div>
+  <canvas id="three-canvas"></canvas>
+
+  <div id="tactical-frame">
+    <div class="bracket b-tl"></div><div class="bracket b-tr"></div>
+    <div class="bracket b-bl"></div><div class="bracket b-br"></div>
+    <div class="hud-tag tag-top">TARGET LOCK // EQUILAYER</div>
+    <div class="hud-tag tag-bot" id="hud-rot">AZM 000° · DRAG TO INSPECT</div>
+  </div>
+
+  <div id="splash">
+    <img class="splash-logo" src="./assets/equilayer-icon_reverse-cream_transparent.svg" alt="Equilayer" />
+    <img class="splash-wordmark" src="./assets/equilayer-logo_reverse-cream_transparent.svg" alt="Equilayer" />
+    <div class="splash-sub">Option N · Tactical Loadout</div>
+    <p class="splash-desc">Chamfered hexagonal reticle frame, crosshair target lock, and SLOT // 01–05 tech loadout cards in a pro-gaming AR HUD.</p>
+    <button class="btn-primary" id="btn-launch">Deploy AR Loadout</button>
+  </div>
+
+  <div id="hud-top">
+    <div class="switcher">
+      <a href="./option-a.html">A</a><a href="./option-b.html">B</a><a href="./option-c.html">C</a>
+      <a href="./option-d.html">D</a><a href="./option-e.html">E</a><a href="./option-f.html">F</a>
+      <a href="./option-g.html">G</a><a href="./option-h.html">H</a><a href="./option-i.html">I</a>
+      <a href="./option-j.html">J</a><a href="./option-k.html">K</a><a href="./option-l.html">L</a>
+      <a href="./option-m.html">M</a><a class="active" href="./option-n.html">N</a><a href="./option-o.html">O</a><a href="./option-p.html">P</a>
+    </div>
+    <button class="hud-btn" id="recenter-btn">Reset</button>
+  </div>
+
+  <div id="intel-toast"></div>
+
+  <div id="dock-shell">
+    <div id="carousel"></div>
+    <div id="dock-hint">Swipe to equip · Tap center slot to execute</div>
+  </div>
+
+  <div id="services-sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header"><h2>Loadout · Services</h2><button class="sheet-close" id="sheet-close">×</button></div>
+    <div id="service-list"></div>
+  </div>
+
+  <script type="module">
+    import * as THREE from "three";
+    const CFG = window.EQUILAYER_CONFIG;
+
+    // ─── EASY TECH BADGE SIZE ADJUSTMENT ───
+    const BADGE_SCALE_W = 1.18;
+    const BADGE_SCALE_H = 0.34;
+
+    const SVG_ICONS = {
+      phone:'<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>',
+      calendar:'<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+      linkedin:'<path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect x="2" y="9" width="4" height="12"/><circle cx="4" cy="4" r="2"/>',
+      layers:'<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
+      mail:'<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 6l-10 7L2 6"/>',
+      star:'<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>'
+    };
+    const PATH_ICONS = {
+      cloud:["M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"],
+      code:["M16 18l6-6-6-6","M8 6l-6 6 6 6","M14 4l-4 16"],
+      nodes:["M12 5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z","M5 15a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z","M19 15a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z","M10.5 9.2L6.5 15.6","M13.5 9.2l4 6.4","M7.5 17.5h9"],
+      cube:["M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"],
+      smartphone:["M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z","M12 18h.01"],
+      star:["M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"]
+    };
+
+    const toast = document.getElementById("intel-toast");
+    let toastTimer;
+    function showToast(html) { toast.innerHTML = html; toast.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(()=>toast.classList.remove("show"), 4200); }
+
+    const sList = document.getElementById("service-list");
+    CFG.services.forEach(s => { const el=document.createElement("div"); el.className="service-item"; el.innerHTML=`<h3>${s.title}</h3><p>${s.desc}</p>`; sList.appendChild(el); });
+    const sheet = document.getElementById("services-sheet");
+    document.getElementById("sheet-close").addEventListener("click", () => sheet.classList.remove("open"));
+    function exec(item) {
+      const a = item.action || "";
+      if (a==="services") return sheet.classList.add("open");
+      if (a==="book") return window.open(CFG.bookingUrl,"_blank","noopener");
+      if (a==="linkedin") return window.open(CFG.linkedinUrl,"_blank","noopener");
+      if (a==="website") return window.open(CFG.websiteUrl,"_blank","noopener");
+      if (a==="email") return location.href=`mailto:${CFG.email}`;
+      if (a==="call") return CFG.whatsappNumber ? window.open(`https://wa.me/${CFG.whatsappNumber}`,"_blank") : (CFG.phoneNumber ? location.href=`tel:${CFG.phoneNumber}` : location.href=`mailto:${CFG.email}`);
+    }
+
+    const items = CFG.dockItems || [{label:"Email",icon:"mail",action:"email"},{label:"Call",icon:"phone",action:"call"},{label:"Book",icon:"calendar",action:"book",defaultCenter:true},{label:"LinkedIn",icon:"linkedin",action:"linkedin"},{label:"Services",icon:"layers",action:"services"}];
+    const SLOT=84, BASE_C=56, GAP=16;
+    const carousel = document.getElementById("carousel");
+    const dockEls = [];
+    items.forEach((it, idx) => {
+      const b = document.createElement("button"); b.type="button"; b.className="dock-item";
+      b.innerHTML=`<div class="dock-circle"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${SVG_ICONS[it.icon]||SVG_ICONS.star}</svg></div><span class="dock-label">${it.label}</span>`;
+      b.addEventListener("click", () => idx===selectedIndex ? exec(it) : scrollTo(idx,true));
+      carousel.appendChild(b); dockEls.push(b);
+    });
+    let selectedIndex = Math.max(0, items.findIndex(x=>x.defaultCenter));
+    const scrollTo = (i, sm=true) => { const el=dockEls[i]; if(el) carousel.scrollTo({left:el.offsetLeft-(carousel.clientWidth/2)+(el.offsetWidth/2),behavior:sm?"smooth":"auto"}); };
+    const scAt = d => Math.max(0.52, 1.14 - 0.62 * Math.tanh(d * 0.62));
+    function updDock() {
+      const cc = carousel.scrollLeft + carousel.clientWidth/2;
+      const scs = []; let ci=0, cd=1e9;
+      dockEls.forEach((el,i)=>{ const dp=(el.offsetLeft+el.offsetWidth/2)-cc; scs.push(scAt(Math.abs(dp)/SLOT)); if(Math.abs(dp)<cd){cd=Math.abs(dp);ci=i;} });
+      const sx=new Array(dockEls.length).fill(0);
+      for(let i=ci+1;i<dockEls.length;i++){ sx[i]=((i-1-ci)*SLOT+sx[i-1]+BASE_C*scs[i-1]/2+GAP+BASE_C*scs[i]/2)-(i-ci)*SLOT; }
+      for(let i=ci-1;i>=0;i--){ sx[i]=((i+1-ci)*SLOT+sx[i+1]-BASE_C*scs[i+1]/2-GAP-BASE_C*scs[i]/2)-(i-ci)*SLOT; }
+      dockEls.forEach((el,i)=>{ const d=Math.abs((el.offsetLeft+el.offsetWidth/2)-cc)/SLOT; el.style.transform=`translate(${sx[i].toFixed(1)}px,${-Math.max(0,7-Math.min(d,1.2)*6).toFixed(1)}px) scale(${scs[i].toFixed(3)})`; el.style.opacity=Math.max(.42,1-Math.min(d,3)*.2).toFixed(2); el.classList.toggle("selected",i===ci); });
+      selectedIndex=ci;
+    }
+    carousel.addEventListener("scroll", ()=>requestAnimationFrame(updDock), {passive:true});
+
+    // Chamfered Tactical Loadout Card Badge (SLOT // 01..05)
+    function loadoutBadgeSprite(t, idx) {
+      const c=document.createElement("canvas"); c.width=480; c.height=138; const ctx=c.getContext("2d");
+      const x=16, y=12, w=448, h=114, ch=22;
+      const drawChamfer = () => {
+        ctx.beginPath();
+        ctx.moveTo(x+ch, y); ctx.lineTo(x+w, y); ctx.lineTo(x+w, y+h-ch);
+        ctx.lineTo(x+w-ch, y+h); ctx.lineTo(x, y+h); ctx.lineTo(x, y+ch);
+        ctx.closePath();
+      };
+      drawChamfer();
+      ctx.fillStyle="rgba(8,20,34,0.88)"; ctx.fill();
+      ctx.lineWidth=3.5; ctx.strokeStyle = idx%2===0 ? "rgba(34,211,238,0.88)" : "rgba(255,42,75,0.88)"; ctx.stroke();
+
+      // Left crimson accent bar
+      ctx.fillStyle = idx%2===0 ? "#22d3ee" : "#ff2a4b";
+      ctx.fillRect(x+14, y+24, 5, h-48);
+
+      // Icon
+      ctx.save(); ctx.translate(x+38, y+28); ctx.scale(1.65, 1.65);
+      ctx.strokeStyle="#fff"; ctx.lineWidth=2.1; ctx.lineCap="round"; ctx.lineJoin="round";
+      (PATH_ICONS[t.icon]||PATH_ICONS.star).forEach(d=>ctx.stroke(new Path2D(d)));
+      ctx.restore();
+
+      // Tech Name
+      ctx.fillStyle="#ffffff"; ctx.font='800 36px -apple-system,Segoe UI,Inter,sans-serif';
+      ctx.textBaseline="middle"; ctx.fillText(t.label.toUpperCase(), x+96, y+48);
+
+      // Slot Subtag
+      ctx.fillStyle="rgba(186,230,253,0.78)"; ctx.font='700 21px ui-monospace,SFMono-Regular,Menlo,monospace';
+      ctx.fillText(`SLOT // 0${idx+1}`, x+96, y+86);
+
+      const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));
+      sp.scale.set(BADGE_SCALE_W, BADGE_SCALE_H, 1);
+      sp.userData={tech:t, idx};
+      return sp;
+    }
+
+    function hexRing(radius, color, opacity, segs=6) {
+      const verts=[];
+      for(let i=0;i<segs;i++){
+        const a0=(i/segs)*Math.PI*2 + Math.PI/6;
+        const a1=((i+1)/segs)*Math.PI*2 + Math.PI/6;
+        // Skip tiny notch gap to create segmented FPS lock feel
+        const mx=Math.cos(a0)*radius, my=Math.sin(a0)*radius;
+        const nx=Math.cos(a0+(a1-a0)*0.82)*radius, ny=Math.sin(a0+(a1-a0)*0.82)*radius;
+        verts.push(mx,my,0, nx,ny,0);
+      }
+      const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(verts,3));
+      return new THREE.LineSegments(g,new THREE.LineBasicMaterial({color,transparent:true,opacity,blending:THREE.AdditiveBlending,depthWrite:false}));
+    }
+
+    function createLogo() {
+      const g=new THREE.Group();
+      const lPts=[[22.63,45.01],[22.63,54.73],[22.63,59.90],[22.63,75.00],[22.63,84.54],[22.63,89.89],[60.00,105.00],[97.37,89.89],[97.37,74.99],[60.01,90.09],[37.54,81.02],[37.54,65.93],[60.00,74.99],[97.37,59.90],[97.37,45.00],[60.01,60.09]];
+      const uPts=[[22.63,15.01],[22.63,29.90],[60.00,45.00],[97.37,29.90],[97.37,15.00],[60.01,30.10]];
+      const shp=pts=>{const s=new THREE.Shape(); pts.forEach(([x,y],i)=>i?s.lineTo((x-60)*0.018,-(y-60)*0.018):s.moveTo((x-60)*0.018,-(y-60)*0.018)); s.closePath(); return s;};
+      const ext={depth:.22,bevelEnabled:true,bevelThickness:.03,bevelSize:.02,bevelSegments:4};
+      const lg=new THREE.ExtrudeGeometry(shp(lPts),ext); lg.translate(0,0,-ext.depth/2);
+      const ug=new THREE.ExtrudeGeometry(shp(uPts),ext); ug.translate(0,0,-ext.depth/2);
+      g.add(new THREE.Mesh(lg,new THREE.MeshPhysicalMaterial({color:"#0A4B88",metalness:.65,roughness:.18,clearcoat:.92})));
+      g.add(new THREE.Mesh(ug,new THREE.MeshPhysicalMaterial({color:"#D60A24",metalness:.50,roughness:.16,clearcoat:.94})));
+      const em=new THREE.LineBasicMaterial({color:0xfdf6f6,transparent:true,opacity:.65});
+      g.add(new THREE.LineSegments(new THREE.EdgesGeometry(lg,28),em),new THREE.LineSegments(new THREE.EdgesGeometry(ug,28),em));
+      return g;
+    }
+
+    const canvas=document.getElementById("three-canvas");
+    const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+    const scene=new THREE.Scene();
+    const camera=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,.1,100);
+    scene.add(new THREE.AmbientLight(0xfdf6f6,1.5));
+    const kl=new THREE.DirectionalLight(0xffffff,2.4); kl.position.set(3,5,5); scene.add(kl);
+    const rl=new THREE.DirectionalLight(0x22d3ee,1.8); rl.position.set(-4,2,-2); scene.add(rl);
+    const redL=new THREE.DirectionalLight(0xff2a4b,1.2); redL.position.set(4,-3,-1); scene.add(redL);
+
+    const gyroG=new THREE.Group(); scene.add(gyroG);
+    const root=new THREE.Group(); gyroG.add(root);
+    const logo=createLogo(); logo.scale.setScalar(0.86); root.add(logo);
+
+    // Dual Chamfered Hexagonal Tactical Reticles
+    const hexOuter = hexRing(1.78, 0x22d3ee, 0.82, 6);
+    const hexInner = hexRing(1.58, 0xff2a4b, 0.72, 6);
+    const hexOrbit = hexRing(1.94, 0xbae6fd, 0.34, 8);
+    root.add(hexOuter, hexInner, hexOrbit);
+
+    // Crosshair Lock Ticks around center crest
+    const chVerts=[
+      -0.42,0,0, -0.22,0,0,   0.22,0,0, 0.42,0,0,
+      0,-0.42,0, 0,-0.22,0,   0,0.22,0, 0,0.42,0,
+      -1.95,0,0, -1.72,0,0,   1.72,0,0, 1.95,0,0
+    ];
+    const chGeo=new THREE.BufferGeometry(); chGeo.setAttribute("position",new THREE.Float32BufferAttribute(chVerts,3));
+    const crosshair=new THREE.LineSegments(chGeo,new THREE.LineBasicMaterial({color:0xff2a4b,transparent:true,opacity:0.75,blending:THREE.AdditiveBlending,depthWrite:false}));
+    crosshair.position.z=0.35;
+    root.add(crosshair);
+
+    // Orbiting Tech Loadout Slots
+    const techList=CFG.techOrbit||[{label:"Salesforce",icon:"cloud",desc:"CRM"},{label:"Web Dev",icon:"code",desc:"Web"},{label:"ServiceNow",icon:"nodes",desc:"ITSM"},{label:"SAP",icon:"cube",desc:"ERP"},{label:"App Dev",icon:"smartphone",desc:"Apps"}];
+    const badgesGroup = new THREE.Group();
+    const badges = techList.map((t,i)=>{
+      const sp=loadoutBadgeSprite(t,i);
+      sp.userData.ang=(i/techList.length)*Math.PI*2;
+      sp.userData.r=1.82;
+      sp.userData.y=(i%2===0?0.60:-0.54);
+      badgesGroup.add(sp);
+      return sp;
+    });
+    root.add(badgesGroup);
+
+    function layout(){
+      renderer.setSize(innerWidth,innerHeight); camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+      const narrow=innerWidth/innerHeight<0.65;
+      camera.position.set(0,0.08,narrow?6.8:5.6);
+      root.position.set(0,narrow?0.64:0.56,0);
+      root.scale.setScalar(narrow?0.82:0.90);
+      scrollTo(selectedIndex,false); updDock();
+    }
+    addEventListener("resize",layout);
+
+    let rX=0,rY=0,vX=0,vY=0,gX=0,gY=0,bg=null,bb=null,drag=false,lx=0,ly=0,md=0;
+    const rc=new THREE.Raycaster(), pt=new THREE.Vector2();
+    const hudRot=document.getElementById("hud-rot");
+    canvas.addEventListener("pointerdown",e=>{drag=true;lx=e.clientX;ly=e.clientY;md=0;vX=vY=0;});
+    addEventListener("pointermove",e=>{if(!drag)return; const dx=e.clientX-lx,dy=e.clientY-ly; md+=Math.hypot(dx,dy); lx=e.clientX; ly=e.clientY; rY+=dx*.011; rX+=dy*.011; vY=dx*.008; vX=dy*.008;});
+    addEventListener("pointerup",e=>{if(!drag)return; drag=false; if(md<8){ pt.x=e.clientX/innerWidth*2-1; pt.y=-e.clientY/innerHeight*2+1; rc.setFromCamera(pt,camera); const h=rc.intersectObjects(badges,false); if(h.length){ const u=h[0].object.userData; showToast(`<strong>SLOT // 0${u.idx+1} · ${u.tech.label}</strong><br>${u.tech.desc}`); }}});
+    document.getElementById("recenter-btn").addEventListener("click",()=>{rX=rY=vX=vY=0;bg=bb=null;gX=gY=0;scrollTo(Math.max(0,items.findIndex(x=>x.defaultCenter)),true);});
+
+    const clk=new THREE.Clock();
+    function anim(){
+      requestAnimationFrame(anim); const t=clk.getElapsedTime();
+      if(!drag){ rY+=vY+0.0022; rX+=vX; vY*=0.92; vX*=0.92; }
+      root.rotation.y+=(rY-root.rotation.y)*0.14; root.rotation.x+=(rX-root.rotation.x)*0.14;
+      gyroG.rotation.y+=(gY-gyroG.rotation.y)*0.12; gyroG.rotation.x+=(gX-gyroG.rotation.x)*0.12;
+
+      hexOuter.rotation.z = t*0.18;
+      hexInner.rotation.z = -t*0.26;
+      hexOrbit.rotation.z = t*0.10;
+      crosshair.material.opacity = 0.45 + Math.sin(t*4)*0.32;
+
+      badgesGroup.rotation.y = t*0.14;
+      badges.forEach(sp=>{ const a=sp.userData.ang+t*0.12; sp.position.set(Math.cos(a)*sp.userData.r, sp.userData.y*Math.sin(a+0.4), Math.sin(a)*sp.userData.r); });
+
+      const azm = String(((Math.round(THREE.MathUtils.radToDeg(root.rotation.y))%360)+360)%360).padStart(3,"0");
+      hudRot.textContent = `AZM ${azm}° · DRAG TO INSPECT`;
+      renderer.render(scene,camera);
+    }
+
+    document.getElementById("btn-launch").addEventListener("click", async()=>{
+      document.getElementById("splash").classList.add("hidden");
+      document.getElementById("hud-top").classList.add("visible");
+      document.getElementById("tactical-frame").classList.add("visible");
+      document.getElementById("dock-shell").classList.add("visible");
+      requestAnimationFrame(layout); anim();
+      if(typeof DeviceOrientationEvent!=="undefined" && typeof DeviceOrientationEvent.requestPermission==="function"){ try{await DeviceOrientationEvent.requestPermission();}catch(_){} }
+      addEventListener("deviceorientation",e=>{ if(e.gamma===null||e.beta===null)return; if(bg===null){bg=e.gamma;bb=e.beta;} gY=THREE.MathUtils.clamp((e.gamma-bg)/42*.35,-.35,.35); gX=THREE.MathUtils.clamp(-(e.beta-bb)/42*.25,-.25,.25); });
+      const v=document.getElementById("camera-video");
+      if(navigator.mediaDevices?.getUserMedia){ try{v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false}); await v.play(); v.classList.add("active");}catch(_){} }
+    });
+  </script>
+</body>
+</html>

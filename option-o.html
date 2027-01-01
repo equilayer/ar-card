@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>Equilayer — Option O: Esports Arena AR</title>
+  <meta name="theme-color" content="#00162B" />
+  <link rel="icon" type="image/svg+xml" href="./assets/equilayer-icon_navy_transparent.svg" />
+  <script type="importmap">
+    { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+  </script>
+  <script src="./config.js"></script>
+  <style>
+    :root { --navy:#002C54; --navy-deep:#060a14; --red:#C5001A; --red-glow:#ff2a4b; --cream:#FDF6F6; --cyan:#22d3ee; --dock-slot:84px; }
+    * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+    html,body { width:100%; height:100dvh; overflow:hidden; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif; background:var(--navy-deep); color:var(--cream); touch-action:manipulation; }
+    #ambient-bg { position:fixed; inset:0; z-index:0; background:radial-gradient(circle at 12% 10%,rgba(34,211,238,0.28),transparent 42%),radial-gradient(circle at 88% 12%,rgba(255,42,75,0.28),transparent 44%),linear-gradient(180deg,#050a14 0%,#0b172a 55%,#04070e 100%); }
+    /* Twin Volumetric Arena Spotlights */
+    #spotlights { position:fixed; inset:0; z-index:2; pointer-events:none; overflow:hidden; opacity:0; transition:opacity .5s; }
+    #spotlights.visible { opacity:1; }
+    .beam { position:absolute; top:-10%; width:46vw; height:85vh; filter:blur(28px); opacity:0.32; mix-blend-mode:screen; animation:sway 7s ease-in-out infinite alternate; }
+    .beam-l { left:-8vw; background:linear-gradient(180deg,rgba(34,211,238,.85),transparent 80%); transform:rotate(-20deg); transform-origin:top left; }
+    .beam-r { right:-8vw; background:linear-gradient(180deg,rgba(255,42,75,.85),transparent 80%); transform:rotate(20deg); transform-origin:top right; animation-delay:-3.5s; }
+    @keyframes sway { from { opacity:0.22; } to { opacity:0.42; } }
+
+    #camera-video { position:fixed; inset:0; width:100%; height:100%; object-fit:cover; z-index:1; opacity:0; transition:opacity .4s; }
+    #camera-video.active { opacity:0.78; }
+    #three-canvas { position:fixed; inset:0; width:100%; height:100%; z-index:3; touch-action:none; cursor:grab; }
+
+    #splash { position:fixed; inset:0; z-index:40; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:28px; text-align:center; background:linear-gradient(160deg,#081529,#04070e); transition:opacity .35s,visibility .35s; }
+    #splash.hidden { opacity:0; visibility:hidden; pointer-events:none; }
+    .splash-logo { width:58px; height:58px; margin-bottom:14px; }
+    .splash-wordmark { width:min(240px,68vw); margin-bottom:12px; }
+    .splash-sub { font-size:11.5px; letter-spacing:.22em; text-transform:uppercase; color:var(--cyan); margin-bottom:10px; }
+    .splash-desc { max-width:310px; font-size:13.5px; line-height:1.5; color:rgba(253,246,246,.74); margin-bottom:24px; }
+    .btn-primary { background:linear-gradient(135deg,#e11d48,#C5001A); color:#fff; border:none; padding:14px 30px; font-size:13.5px; font-weight:750; letter-spacing:.1em; text-transform:uppercase; cursor:pointer; clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px); box-shadow:0 0 28px rgba(255,42,75,.5); }
+
+    #hud-top { position:fixed; top:max(12px,env(safe-area-inset-top)); left:12px; right:12px; z-index:25; display:flex; justify-content:space-between; align-items:center; gap:6px; opacity:0; transition:opacity .3s; }
+    #hud-top.visible { opacity:1; }
+    .switcher { display:inline-flex; gap:2px; padding:3px; border-radius:4px; background:rgba(6,10,20,.82); border:1px solid rgba(34,211,238,.32); backdrop-filter:blur(12px); overflow-x:auto; max-width:calc(100% - 72px); scrollbar-width:none; }
+    .switcher::-webkit-scrollbar { display:none; }
+    .switcher a { padding:5px 7px; border-radius:2px; font-size:10px; font-weight:700; color:rgba(253,246,246,.7); text-decoration:none; flex-shrink:0; }
+    .switcher a.active { background:var(--red); color:#fff; }
+    .hud-btn { padding:6px 12px; border-radius:2px; background:rgba(6,10,20,.82); border:1px solid rgba(255,42,75,.48); color:var(--cream); font-size:10.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; cursor:pointer; backdrop-filter:blur(12px); flex-shrink:0; }
+
+    #intel-toast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(168px + env(safe-area-inset-bottom)); z-index:24; width:min(330px,calc(100% - 32px)); padding:10px 14px; background:rgba(6,12,24,.94); border:1px solid rgba(34,211,238,.45); border-left:3px solid var(--red-glow); font-size:12px; line-height:1.45; color:var(--cream); display:none; backdrop-filter:blur(12px); }
+    #intel-toast.show { display:block; }
+    #intel-toast strong { color:var(--cyan); }
+
+    /* Esports Scaling Train Carousel Dock */
+    #dock-shell { position:fixed; left:0; right:0; bottom:0; z-index:20; padding:0 0 max(12px,env(safe-area-inset-bottom)); background:linear-gradient(180deg,rgba(4,7,14,0) 0%,rgba(4,7,14,.72) 26%,rgba(4,7,14,.95) 100%); backdrop-filter:blur(14px); border-top:1px solid rgba(255,42,75,.28); opacity:0; transform:translateY(20px); transition:opacity .38s,transform .38s; }
+    #dock-shell.visible { opacity:1; transform:translateY(0); }
+    #carousel { display:flex; align-items:center; overflow-x:auto; scroll-snap-type:x mandatory; scroll-behavior:smooth; scrollbar-width:none; padding:28px calc(50vw - (var(--dock-slot)/2)) 10px; gap:0; }
+    #carousel::-webkit-scrollbar { display:none; }
+    .dock-item { flex:0 0 var(--dock-slot); display:flex; flex-direction:column; align-items:center; gap:7px; scroll-snap-align:center; scroll-snap-stop:always; background:none; border:none; color:var(--cream); cursor:pointer; transform-origin:center center; will-change:transform,opacity; }
+    .dock-circle { width:56px; height:56px; display:flex; align-items:center; justify-content:center; background:linear-gradient(145deg,rgba(16,30,50,.9),rgba(6,12,24,.92)); border:1.5px solid rgba(34,211,238,.45); clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 10px,100% calc(100% - 10px),calc(100% - 10px) 100%,10px 100%,0 calc(100% - 10px),0 10px); }
+    .dock-circle svg { width:22px; height:22px; stroke:var(--cream); }
+    .dock-label { font-size:10.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:rgba(253,246,246,.78); white-space:nowrap; }
+    .dock-item.selected .dock-circle { background:linear-gradient(145deg,rgba(225,29,72,.45),rgba(197,0,26,.28)); border:2px solid var(--red-glow); box-shadow:0 0 26px rgba(255,42,75,.65); }
+    .dock-item.selected .dock-label { color:#fff; font-weight:800; }
+    #dock-hint { text-align:center; font-size:9.5px; letter-spacing:.1em; text-transform:uppercase; color:rgba(253,246,246,.56); }
+
+    /* Services Drawer */
+    #services-sheet { position:fixed; left:0; right:0; bottom:0; z-index:50; max-height:76dvh; background:rgba(6,12,24,.97); border-top:2px solid var(--red-glow); padding:16px 20px max(26px,env(safe-area-inset-bottom)); transform:translateY(105%); transition:transform .28s; overflow-y:auto; }
+    #services-sheet.open { transform:translateY(0); }
+    .sheet-handle { width:38px; height:4px; border-radius:99px; background:rgba(255,42,75,.45); margin:0 auto 12px; }
+    .sheet-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+    .sheet-close { background:rgba(253,246,246,.12); border:none; color:var(--cream); width:30px; height:30px; font-size:18px; cursor:pointer; }
+    .service-item { padding:12px 13px; background:rgba(253,246,246,.05); border-left:3px solid var(--cyan); margin-bottom:9px; }
+    .service-item h3 { font-size:13px; font-weight:700; margin-bottom:3px; }
+    .service-item p { font-size:12px; line-height:1.45; color:rgba(253,246,246,.72); }
+  </style>
+</head>
+<body>
+  <div id="ambient-bg"></div>
+  <div id="spotlights"><div class="beam beam-l"></div><div class="beam beam-r"></div></div>
+  <video id="camera-video" autoplay playsinline muted></video>
+  <canvas id="three-canvas"></canvas>
+
+  <div id="splash">
+    <img class="splash-logo" src="./assets/equilayer-icon_reverse-cream_transparent.svg" alt="Equilayer" />
+    <img class="splash-wordmark" src="./assets/equilayer-logo_reverse-cream_transparent.svg" alt="Equilayer" />
+    <div class="splash-sub">Option O · Esports Arena</div>
+    <p class="splash-desc">Twin volumetric arena spotlights, glowing hexagonal energy pad, sweeping blade orbits, and rising ember sparks.</p>
+    <button class="btn-primary" id="btn-launch">Enter Arena</button>
+  </div>
+
+  <div id="hud-top">
+    <div class="switcher">
+      <a href="./option-a.html">A</a><a href="./option-b.html">B</a><a href="./option-c.html">C</a>
+      <a href="./option-d.html">D</a><a href="./option-e.html">E</a><a href="./option-f.html">F</a>
+      <a href="./option-g.html">G</a><a href="./option-h.html">H</a><a href="./option-i.html">I</a>
+      <a href="./option-j.html">J</a><a href="./option-k.html">K</a><a href="./option-l.html">L</a>
+      <a href="./option-m.html">M</a><a href="./option-n.html">N</a><a class="active" href="./option-o.html">O</a><a href="./option-p.html">P</a>
+    </div>
+    <button class="hud-btn" id="recenter-btn">Reset</button>
+  </div>
+
+  <div id="intel-toast"></div>
+
+  <div id="dock-shell">
+    <div id="carousel"></div>
+    <div id="dock-hint">Swipe to select · Tap center button to open</div>
+  </div>
+
+  <div id="services-sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header"><h2>Arena Services</h2><button class="sheet-close" id="sheet-close">×</button></div>
+    <div id="service-list"></div>
+  </div>
+
+  <script type="module">
+    import * as THREE from "three";
+    const CFG = window.EQUILAYER_CONFIG;
+
+    // ─── EASY TECH BADGE SIZE ADJUSTMENT ───
+    const BADGE_SCALE_W = 1.12;
+    const BADGE_SCALE_H = 0.28;
+
+    const SVG_ICONS = {
+      phone:'<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>',
+      calendar:'<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+      linkedin:'<path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect x="2" y="9" width="4" height="12"/><circle cx="4" cy="4" r="2"/>',
+      layers:'<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
+      mail:'<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 6l-10 7L2 6"/>',
+      star:'<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>'
+    };
+    const PATH_ICONS = {
+      cloud:["M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"],
+      code:["M16 18l6-6-6-6","M8 6l-6 6 6 6","M14 4l-4 16"],
+      nodes:["M12 5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z","M5 15a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z","M19 15a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z","M10.5 9.2L6.5 15.6","M13.5 9.2l4 6.4","M7.5 17.5h9"],
+      cube:["M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"],
+      smartphone:["M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z","M12 18h.01"],
+      star:["M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"]
+    };
+
+    const toast = document.getElementById("intel-toast");
+    let toastTimer;
+    function showToast(html) { toast.innerHTML = html; toast.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(()=>toast.classList.remove("show"), 4200); }
+
+    const sList = document.getElementById("service-list");
+    CFG.services.forEach(s => { const el=document.createElement("div"); el.className="service-item"; el.innerHTML=`<h3>${s.title}</h3><p>${s.desc}</p>`; sList.appendChild(el); });
+    const sheet = document.getElementById("services-sheet");
+    document.getElementById("sheet-close").addEventListener("click", () => sheet.classList.remove("open"));
+    function exec(item) {
+      const a = item.action || "";
+      if (a==="services") return sheet.classList.add("open");
+      if (a==="book") return window.open(CFG.bookingUrl,"_blank","noopener");
+      if (a==="linkedin") return window.open(CFG.linkedinUrl,"_blank","noopener");
+      if (a==="website") return window.open(CFG.websiteUrl,"_blank","noopener");
+      if (a==="email") return location.href=`mailto:${CFG.email}`;
+      if (a==="call") return CFG.whatsappNumber ? window.open(`https://wa.me/${CFG.whatsappNumber}`,"_blank") : (CFG.phoneNumber ? location.href=`tel:${CFG.phoneNumber}` : location.href=`mailto:${CFG.email}`);
+    }
+
+    const items = CFG.dockItems || [{label:"Email",icon:"mail",action:"email"},{label:"Call",icon:"phone",action:"call"},{label:"Book",icon:"calendar",action:"book",defaultCenter:true},{label:"LinkedIn",icon:"linkedin",action:"linkedin"},{label:"Services",icon:"layers",action:"services"}];
+    const SLOT=84, BASE_C=56, GAP=16;
+    const carousel = document.getElementById("carousel");
+    const dockEls = [];
+    items.forEach((it, idx) => {
+      const b = document.createElement("button"); b.type="button"; b.className="dock-item";
+      b.innerHTML=`<div class="dock-circle"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${SVG_ICONS[it.icon]||SVG_ICONS.star}</svg></div><span class="dock-label">${it.label}</span>`;
+      b.addEventListener("click", () => idx===selectedIndex ? exec(it) : scrollTo(idx,true));
+      carousel.appendChild(b); dockEls.push(b);
+    });
+    let selectedIndex = Math.max(0, items.findIndex(x=>x.defaultCenter));
+    const scrollTo = (i, sm=true) => { const el=dockEls[i]; if(el) carousel.scrollTo({left:el.offsetLeft-(carousel.clientWidth/2)+(el.offsetWidth/2),behavior:sm?"smooth":"auto"}); };
+    const scAt = d => Math.max(0.52, 1.14 - 0.62 * Math.tanh(d * 0.62));
+    function updDock() {
+      const cc = carousel.scrollLeft + carousel.clientWidth/2;
+      const scs = []; let ci=0, cd=1e9;
+      dockEls.forEach((el,i)=>{ const dp=(el.offsetLeft+el.offsetWidth/2)-cc; scs.push(scAt(Math.abs(dp)/SLOT)); if(Math.abs(dp)<cd){cd=Math.abs(dp);ci=i;} });
+      const sx=new Array(dockEls.length).fill(0);
+      for(let i=ci+1;i<dockEls.length;i++){ sx[i]=((i-1-ci)*SLOT+sx[i-1]+BASE_C*scs[i-1]/2+GAP+BASE_C*scs[i]/2)-(i-ci)*SLOT; }
+      for(let i=ci-1;i>=0;i--){ sx[i]=((i+1-ci)*SLOT+sx[i+1]-BASE_C*scs[i+1]/2-GAP-BASE_C*scs[i]/2)-(i-ci)*SLOT; }
+      dockEls.forEach((el,i)=>{ const d=Math.abs((el.offsetLeft+el.offsetWidth/2)-cc)/SLOT; el.style.transform=`translate(${sx[i].toFixed(1)}px,${-Math.max(0,7-Math.min(d,1.2)*6).toFixed(1)}px) scale(${scs[i].toFixed(3)})`; el.style.opacity=Math.max(.42,1-Math.min(d,3)*.2).toFixed(2); el.classList.toggle("selected",i===ci); });
+      selectedIndex=ci;
+    }
+    carousel.addEventListener("scroll", ()=>requestAnimationFrame(updDock), {passive:true});
+
+    function esportsBadgeSprite(t, idx) {
+      const c=document.createElement("canvas"); c.width=460; c.height=112; const ctx=c.getContext("2d");
+      const x=16, y=14, w=428, h=84, ch=22;
+      ctx.beginPath();
+      ctx.moveTo(x+ch,y); ctx.lineTo(x+w-ch,y); ctx.lineTo(x+w,y+h/2);
+      ctx.lineTo(x+w-ch,y+h); ctx.lineTo(x+ch,y+h); ctx.lineTo(x,y+h/2);
+      ctx.closePath();
+      ctx.fillStyle="rgba(8,14,28,0.88)"; ctx.fill();
+      ctx.lineWidth=3.6; ctx.strokeStyle = idx%2===0 ? "rgba(34,211,238,0.9)" : "rgba(255,42,75,0.9)"; ctx.stroke();
+
+      ctx.save(); ctx.translate(x+44, y+22); ctx.scale(1.65, 1.65);
+      ctx.strokeStyle="#fff"; ctx.lineWidth=2.1; ctx.lineCap="round"; ctx.lineJoin="round";
+      (PATH_ICONS[t.icon]||PATH_ICONS.star).forEach(d=>ctx.stroke(new Path2D(d)));
+      ctx.restore();
+
+      ctx.fillStyle="#fff"; ctx.font='800 35px -apple-system,Segoe UI,Inter,sans-serif';
+      ctx.textBaseline="middle"; ctx.fillText(t.label, x+102, y+43);
+      const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));
+      sp.scale.set(BADGE_SCALE_W,BADGE_SCALE_H,1); sp.userData={tech:t}; return sp;
+    }
+
+    function createLogo() {
+      const g=new THREE.Group();
+      const lPts=[[22.63,45.01],[22.63,54.73],[22.63,59.90],[22.63,75.00],[22.63,84.54],[22.63,89.89],[60.00,105.00],[97.37,89.89],[97.37,74.99],[60.01,90.09],[37.54,81.02],[37.54,65.93],[60.00,74.99],[97.37,59.90],[97.37,45.00],[60.01,60.09]];
+      const uPts=[[22.63,15.01],[22.63,29.90],[60.00,45.00],[97.37,29.90],[97.37,15.00],[60.01,30.10]];
+      const shp=pts=>{const s=new THREE.Shape(); pts.forEach(([x,y],i)=>i?s.lineTo((x-60)*0.018,-(y-60)*0.018):s.moveTo((x-60)*0.018,-(y-60)*0.018)); s.closePath(); return s;};
+      const ext={depth:.22,bevelEnabled:true,bevelThickness:.03,bevelSize:.02,bevelSegments:4};
+      const lg=new THREE.ExtrudeGeometry(shp(lPts),ext); lg.translate(0,0,-ext.depth/2);
+      const ug=new THREE.ExtrudeGeometry(shp(uPts),ext); ug.translate(0,0,-ext.depth/2);
+      g.add(new THREE.Mesh(lg,new THREE.MeshPhysicalMaterial({color:"#0A4B88",metalness:.68,roughness:.16,clearcoat:.95})));
+      g.add(new THREE.Mesh(ug,new THREE.MeshPhysicalMaterial({color:"#D60A24",metalness:.55,roughness:.15,clearcoat:.95})));
+      const em=new THREE.LineBasicMaterial({color:0xfdf6f6,transparent:true,opacity:.65});
+      g.add(new THREE.LineSegments(new THREE.EdgesGeometry(lg,28),em),new THREE.LineSegments(new THREE.EdgesGeometry(ug,28),em));
+      return g;
+    }
+
+    const canvas=document.getElementById("three-canvas");
+    const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+    const scene=new THREE.Scene();
+    const camera=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,.1,100);
+    scene.add(new THREE.AmbientLight(0xfdf6f6,1.5));
+    const kl=new THREE.DirectionalLight(0xffffff,2.6); kl.position.set(2,6,4); scene.add(kl);
+    const bl=new THREE.DirectionalLight(0x22d3ee,2.2); bl.position.set(-5,3,2); scene.add(bl);
+    const rl=new THREE.DirectionalLight(0xff2a4b,2.0); rl.position.set(5,2,2); scene.add(rl);
+
+    const gyroG=new THREE.Group(); scene.add(gyroG);
+    const root=new THREE.Group(); gyroG.add(root);
+    const logo=createLogo(); logo.scale.setScalar(0.86); root.add(logo);
+
+    // Sweeping Angular Rim-Light Blades Orbiting the Crest
+    const bladeA = new THREE.Mesh(
+      new THREE.TorusGeometry(1.56, 0.022, 10, 96, Math.PI*1.35),
+      new THREE.MeshBasicMaterial({ color:0x22d3ee, transparent:true, opacity:0.86, blending:THREE.AdditiveBlending, depthWrite:false })
+    );
+    bladeA.rotation.set(0.95, 0.3, 0);
+    const bladeB = new THREE.Mesh(
+      new THREE.TorusGeometry(1.70, 0.020, 10, 96, Math.PI*1.25),
+      new THREE.MeshBasicMaterial({ color:0xff2a4b, transparent:true, opacity:0.84, blending:THREE.AdditiveBlending, depthWrite:false })
+    );
+    bladeB.rotation.set(-0.92, -0.35, Math.PI);
+    root.add(bladeA, bladeB);
+
+    // Glowing Hexagonal Energy Arena Pad Beneath the Crest
+    const padG = new THREE.Group(); padG.position.set(0, -1.58, 0);
+    const hexOut = new THREE.Mesh(
+      new THREE.RingGeometry(1.08, 1.24, 6),
+      new THREE.MeshBasicMaterial({ color:0x22d3ee, side:THREE.DoubleSide, transparent:true, opacity:0.7, blending:THREE.AdditiveBlending, depthWrite:false })
+    );
+    hexOut.rotation.x = -Math.PI/2;
+    const hexIn = new THREE.Mesh(
+      new THREE.RingGeometry(0.62, 0.74, 6),
+      new THREE.MeshBasicMaterial({ color:0xff2a4b, side:THREE.DoubleSide, transparent:true, opacity:0.75, blending:THREE.AdditiveBlending, depthWrite:false })
+    );
+    hexIn.rotation.x = -Math.PI/2;
+    const padGlow = new THREE.Mesh(
+      new THREE.CircleGeometry(0.55, 6),
+      new THREE.MeshBasicMaterial({ color:0x7dd3fc, side:THREE.DoubleSide, transparent:true, opacity:0.32, blending:THREE.AdditiveBlending, depthWrite:false })
+    );
+    padGlow.rotation.x = -Math.PI/2;
+    padG.add(hexOut, hexIn, padGlow);
+    root.add(padG);
+
+    // Rising Glowing Ember Sparks
+    const spCount = 55;
+    const spPos = new Float32Array(spCount*3);
+    const spVel = [];
+    for(let i=0;i<spCount;i++){
+      spPos[i*3]   = (Math.random()-0.5)*3.2;
+      spPos[i*3+1] = -1.6 + Math.random()*3.4;
+      spPos[i*3+2] = (Math.random()-0.5)*2.4;
+      spVel.push(0.008 + Math.random()*0.014);
+    }
+    const spGeo = new THREE.BufferGeometry(); spGeo.setAttribute("position",new THREE.BufferAttribute(spPos,3));
+    const spCol = new Float32Array(spCount*3);
+    for(let i=0;i<spCount;i++){
+      const c = i%2===0 ? new THREE.Color(0x22d3ee) : new THREE.Color(0xff4d6d);
+      spCol[i*3]=c.r; spCol[i*3+1]=c.g; spCol[i*3+2]=c.b;
+    }
+    spGeo.setAttribute("color",new THREE.BufferAttribute(spCol,3));
+    const sparks = new THREE.Points(spGeo, new THREE.PointsMaterial({ vertexColors:true, size:0.055, transparent:true, opacity:0.85, blending:THREE.AdditiveBlending, depthWrite:false }));
+    root.add(sparks);
+
+    // Orbiting Tech Badges
+    const techList=CFG.techOrbit||[{label:"Salesforce",icon:"cloud",desc:"CRM"},{label:"Web Dev",icon:"code",desc:"Web"},{label:"ServiceNow",icon:"nodes",desc:"ITSM"},{label:"SAP",icon:"cube",desc:"ERP"},{label:"App Dev",icon:"smartphone",desc:"Apps"}];
+    const badgesGroup = new THREE.Group();
+    const badges = techList.map((t,i)=>{
+      const sp=esportsBadgeSprite(t,i);
+      sp.userData.ang=(i/techList.length)*Math.PI*2;
+      sp.userData.r=1.82;
+      sp.userData.y=(i%2===0?0.52:-0.48);
+      badgesGroup.add(sp);
+      return sp;
+    });
+    root.add(badgesGroup);
+
+    function layout(){
+      renderer.setSize(innerWidth,innerHeight); camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+      const narrow=innerWidth/innerHeight<0.65;
+      camera.position.set(0,0.08,narrow?6.9:5.6);
+      root.position.set(0,narrow?0.68:0.60,0);
+      root.scale.setScalar(narrow?0.80:0.88);
+      scrollTo(selectedIndex,false); updDock();
+    }
+    addEventListener("resize",layout);
+
+    let rX=0,rY=0,vX=0,vY=0,gX=0,gY=0,bg=null,bb=null,drag=false,lx=0,ly=0,md=0;
+    const rc=new THREE.Raycaster(), pt=new THREE.Vector2();
+    canvas.addEventListener("pointerdown",e=>{drag=true;lx=e.clientX;ly=e.clientY;md=0;vX=vY=0;});
+    addEventListener("pointermove",e=>{if(!drag)return; const dx=e.clientX-lx,dy=e.clientY-ly; md+=Math.hypot(dx,dy); lx=e.clientX; ly=e.clientY; rY+=dx*.011; rX+=dy*.011; vY=dx*.008; vX=dy*.008;});
+    addEventListener("pointerup",e=>{if(!drag)return; drag=false; if(md<8){ pt.x=e.clientX/innerWidth*2-1; pt.y=-e.clientY/innerHeight*2+1; rc.setFromCamera(pt,camera); const h=rc.intersectObjects(badges,false); if(h.length){ showToast(`<strong>${h[0].object.userData.tech.label}</strong><br>${h[0].object.userData.tech.desc}`); }}});
+    document.getElementById("recenter-btn").addEventListener("click",()=>{rX=rY=vX=vY=0;bg=bb=null;gX=gY=0;scrollTo(Math.max(0,items.findIndex(x=>x.defaultCenter)),true);});
+
+    const clk=new THREE.Clock();
+    function anim(){
+      requestAnimationFrame(anim); const t=clk.getElapsedTime();
+      if(!drag){ rY+=vY+0.0028; rX+=vX; vY*=0.92; vX*=0.92; }
+      root.rotation.y+=(rY-root.rotation.y)*0.14; root.rotation.x+=(rX-root.rotation.x)*0.14;
+      gyroG.rotation.y+=(gY-gyroG.rotation.y)*0.12; gyroG.rotation.x+=(gX-gyroG.rotation.x)*0.12;
+
+      bladeA.rotation.z = t * 1.15;
+      bladeB.rotation.z = -t * 0.95;
+      hexOut.rotation.z = t * 0.25;
+      hexIn.rotation.z  = -t * 0.42;
+      padGlow.material.opacity = 0.22 + Math.sin(t*3.2)*0.12;
+
+      // Update rising ember sparks
+      const posAttr = sparks.geometry.attributes.position;
+      for(let i=0;i<spCount;i++){
+        let y = posAttr.getY(i) + spVel[i];
+        if(y > 2.0) y = -1.6;
+        posAttr.setY(i, y);
+      }
+      posAttr.needsUpdate = true;
+
+      badgesGroup.rotation.y = t*0.14;
+      badges.forEach(sp=>{ const a=sp.userData.ang+t*0.14; sp.position.set(Math.cos(a)*sp.userData.r, sp.userData.y*Math.sin(a+0.4), Math.sin(a)*sp.userData.r); });
+      renderer.render(scene,camera);
+    }
+
+    document.getElementById("btn-launch").addEventListener("click", async()=>{
+      document.getElementById("splash").classList.add("hidden");
+      document.getElementById("hud-top").classList.add("visible");
+      document.getElementById("spotlights").classList.add("visible");
+      document.getElementById("dock-shell").classList.add("visible");
+      requestAnimationFrame(layout); anim();
+      if(typeof DeviceOrientationEvent!=="undefined" && typeof DeviceOrientationEvent.requestPermission==="function"){ try{await DeviceOrientationEvent.requestPermission();}catch(_){} }
+      addEventListener("deviceorientation",e=>{ if(e.gamma===null||e.beta===null)return; if(bg===null){bg=e.gamma;bb=e.beta;} gY=THREE.MathUtils.clamp((e.gamma-bg)/42*.35,-.35,.35); gX=THREE.MathUtils.clamp(-(e.beta-bb)/42*.25,-.25,.25); });
+      const v=document.getElementById("camera-video");
+      if(navigator.mediaDevices?.getUserMedia){ try{v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false}); await v.play(); v.classList.add("active");}catch(_){} }
+    });
+  </script>
+</body>
+</html>
