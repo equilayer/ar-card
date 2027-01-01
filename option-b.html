@@ -41,14 +41,14 @@
     #ambient-bg {
       position: fixed; inset: 0; z-index: 0;
       background:
-        radial-gradient(circle at 22% 18%, rgba(197, 0, 26, 0.16), transparent 44%),
-        radial-gradient(circle at 80% 74%, rgba(36, 128, 210, 0.28), transparent 48%),
-        linear-gradient(160deg, #001930 0%, #002C54 55%, #001528 100%);
+        radial-gradient(circle at 20% 18%, rgba(197, 0, 26, 0.20), transparent 42%),
+        radial-gradient(circle at 82% 76%, rgba(18, 92, 168, 0.34), transparent 48%),
+        linear-gradient(160deg, #001B35 0%, #002C54 55%, #00162B 100%);
     }
 
     #camera-video {
       position: fixed; inset: 0; width: 100%; height: 100%;
-      object-fit: cover; z-index: 1; opacity: 0; transition: opacity 0.4s ease;
+      object-fit: cover; z-index: 1; opacity: 0; transition: opacity 0.45s ease;
     }
     #camera-video.active { opacity: 1; }
 
@@ -64,12 +64,14 @@
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       padding: max(28px, env(safe-area-inset-top)) 28px max(28px, env(safe-area-inset-bottom));
       text-align: center;
-      background: linear-gradient(170deg, #002C54 0%, #001830 100%);
+      background:
+        radial-gradient(circle at 50% 25%, rgba(197, 0, 26, 0.14), transparent 50%),
+        linear-gradient(170deg, #002C54 0%, #001830 100%);
       transition: opacity 0.35s ease, visibility 0.35s ease;
     }
     #splash.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
-    .splash-logo { width: 60px; height: 60px; margin-bottom: 14px; }
-    .splash-wordmark { width: min(230px, 66vw); height: auto; margin-bottom: 12px; }
+    .splash-logo { width: 58px; height: 58px; margin-bottom: 16px; filter: drop-shadow(0 8px 24px rgba(0,0,0,0.35)); }
+    .splash-wordmark { width: min(250px, 70vw); height: auto; margin-bottom: 12px; }
     .splash-sub { font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: rgba(253,246,246,0.78); margin-bottom: 10px; }
     .splash-desc { max-width: 300px; font-size: 13.5px; line-height: 1.5; color: rgba(253,246,246,0.68); margin-bottom: 24px; }
     .btn-primary {
@@ -79,20 +81,15 @@
       box-shadow: 0 10px 26px rgba(197, 0, 26, 0.42); cursor: pointer;
     }
 
-    /* Top Minimal HUD — safe-area aware, never clipped by mobile browser chrome */
+    /* Top Minimal HUD */
     #hud-top {
       position: fixed;
       top: max(12px, env(safe-area-inset-top));
       left: max(12px, env(safe-area-inset-left));
       right: max(12px, env(safe-area-inset-right));
       z-index: 25;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      opacity: 0;
-      transition: opacity 0.3s ease;
-      pointer-events: none;
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 8px; opacity: 0; transition: opacity 0.3s ease; pointer-events: none;
     }
     #hud-top.visible { opacity: 1; pointer-events: auto; }
 
@@ -112,110 +109,90 @@
     .hud-btn {
       padding: 6px 13px; border-radius: 999px; background: rgba(0, 24, 48, 0.72);
       border: 1px solid rgba(253,246,246,0.22); backdrop-filter: blur(12px);
-      color: var(--cream); font-size: 11px; font-weight: 650; cursor: pointer;
-      flex-shrink: 0;
+      color: var(--cream); font-size: 11px; font-weight: 650; cursor: pointer; flex-shrink: 0;
     }
 
-    /* ---------------------------------------------------------------
-       BOTTOM "TRAIN" SCALING CAROUSEL DOCK
-       Fixed CSS overflow clipping & equalized visual gaps mathematically!
-    --------------------------------------------------------------- */
-    #dock-shell {
+    /* Toast for tapped tech stack badge */
+    #toast {
       position: fixed;
-      left: 0; right: 0; bottom: 0;
-      z-index: 20;
-      padding: 0 0 max(14px, env(safe-area-inset-bottom));
-      background: linear-gradient(180deg, rgba(0, 24, 48, 0.0) 0%, rgba(0, 24, 48, 0.56) 28%, rgba(0, 18, 38, 0.86) 100%);
+      left: 50%;
+      top: max(60px, calc(env(safe-area-inset-top) + 46px));
+      transform: translateX(-50%) translateY(-8px);
+      z-index: 28;
+      width: min(320px, 88vw);
+      padding: 10px 15px;
+      border-radius: 14px;
+      background: rgba(0, 24, 48, 0.90);
+      border: 1px solid rgba(197, 0, 26, 0.78);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
-      border-top: 1px solid rgba(253, 246, 246, 0.14);
-      border-top-left-radius: 26px;
-      border-top-right-radius: 26px;
+      font-size: 12px;
+      line-height: 1.42;
+      color: var(--cream);
+      text-align: center;
       opacity: 0;
-      transform: translateY(20px);
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.42);
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Bottom Horizontal Scaling Train Carousel Dock (Unchanged v3 perfection!) */
+    #dock-shell {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+      padding: 0 0 max(14px, env(safe-area-inset-bottom));
+      background: linear-gradient(180deg, rgba(0, 24, 48, 0.0) 0%, rgba(0, 24, 48, 0.56) 28%, rgba(0, 18, 38, 0.86) 100%);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border-top: 1px solid rgba(253, 246, 246, 0.14);
+      border-top-left-radius: 26px; border-top-right-radius: 26px;
+      opacity: 0; transform: translateY(20px);
       transition: opacity 0.38s ease, transform 0.38s ease;
     }
     #dock-shell.visible { opacity: 1; transform: translateY(0); }
 
-    /* Generous vertical padding inside scroll container prevents ANY glow/lift clipping! */
     #carousel {
-      display: flex;
-      align-items: center;
-      overflow-x: auto;
-      scroll-snap-type: x mandatory;
-      scroll-behavior: smooth;
-      -webkit-overflow-scrolling: touch;
-      scrollbar-width: none;
+      display: flex; align-items: center;
+      overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch; scrollbar-width: none;
       padding: 34px calc(50vw - (var(--dock-slot) / 2)) 14px;
-      gap: 0px; /* Visual gap is controlled mathematically in JS so every gap is IDENTICAL */
+      gap: 0px;
     }
     #carousel::-webkit-scrollbar { display: none; }
 
     .dock-item {
       flex: 0 0 var(--dock-slot);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      scroll-snap-align: center;
-      scroll-snap-stop: always;
-      background: none;
-      border: none;
-      color: var(--cream);
-      cursor: pointer;
-      user-select: none;
-      transform-origin: center center;
-      will-change: transform, opacity;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+      scroll-snap-align: center; scroll-snap-stop: always;
+      background: none; border: none; color: var(--cream); cursor: pointer;
+      user-select: none; transform-origin: center center; will-change: transform, opacity;
     }
 
     .dock-circle {
-      width: 60px;
-      height: 60px;
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      width: 60px; height: 60px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
       background: rgba(253, 246, 246, 0.10);
       border: 1.5px solid rgba(253, 246, 246, 0.28);
       box-shadow: 0 8px 18px rgba(0, 10, 24, 0.32);
       transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
     }
-
-    .dock-circle svg {
-      width: 25px;
-      height: 25px;
-      stroke: var(--cream);
-    }
+    .dock-circle svg { width: 25px; height: 25px; stroke: var(--cream); }
 
     .dock-label {
-      font-size: 12px;
-      font-weight: 600;
-      letter-spacing: 0.02em;
-      color: rgba(253, 246, 246, 0.78);
-      white-space: nowrap;
-      line-height: 1.2;
+      font-size: 12px; font-weight: 600; letter-spacing: 0.02em;
+      color: rgba(253, 246, 246, 0.78); white-space: nowrap; line-height: 1.2;
       transition: color 0.2s ease, font-weight 0.2s ease;
     }
 
-    /* Active CENTER Selected State */
     .dock-item.selected .dock-circle {
       background: rgba(197, 0, 26, 0.24);
       border: 2.5px solid var(--red);
       box-shadow: 0 0 0 4px rgba(197, 0, 26, 0.22), 0 0 20px rgba(197, 0, 26, 0.52);
     }
-
-    .dock-item.selected .dock-label {
-      color: #FFFFFF;
-      font-weight: 750;
-    }
+    .dock-item.selected .dock-label { color: #FFFFFF; font-weight: 750; }
 
     #dock-hint {
-      text-align: center;
-      font-size: 10.5px;
-      letter-spacing: 0.05em;
-      color: rgba(253, 246, 246, 0.54);
-      padding-bottom: 2px;
+      text-align: center; font-size: 10.5px; letter-spacing: 0.05em;
+      color: rgba(253, 246, 246, 0.54); padding-bottom: 2px;
     }
 
     /* Services Drawer */
@@ -243,16 +220,14 @@
   <video id="camera-video" autoplay playsinline muted></video>
   <canvas id="three-canvas"></canvas>
 
-  <!-- Branded Splash -->
   <div id="splash">
     <img class="splash-logo" src="./assets/equilayer-icon_reverse-cream_transparent.svg" alt="Equilayer" />
     <img class="splash-wordmark" src="./assets/equilayer-logo_reverse-cream_transparent.svg" alt="Equilayer" />
-    <div class="splash-sub">Option B · Live Orbits &amp; Carousel</div>
-    <p class="splash-desc">Steady official 3D logo with floating orbits. Drag or tilt your phone to inspect, and swipe the dock below.</p>
+    <div class="splash-sub">IT Consulting &amp; Cloud Solutions</div>
+    <p class="splash-desc">Experience our auto-rotating 3D logo with orbiting tech stack badges. Drag freely in 360° or swipe the dock below.</p>
     <button class="btn-primary" id="btn-launch">Launch AR Experience</button>
   </div>
 
-  <!-- Minimal Top HUD -->
   <div id="hud-top">
     <div class="switcher">
       <a href="./option-a.html">A</a>
@@ -266,13 +241,13 @@
     <button class="hud-btn" id="recenter-btn">Reset</button>
   </div>
 
-  <!-- Horizontal Scaling Train Carousel Dock -->
+  <div id="toast"></div>
+
   <div id="dock-shell">
     <div id="carousel"></div>
     <div id="dock-hint">Swipe to select · Tap center icon to open</div>
   </div>
 
-  <!-- Services Quick Highlights Drawer -->
   <div id="services-sheet">
     <div class="sheet-handle"></div>
     <div class="sheet-header">
@@ -288,8 +263,23 @@
     const CFG = window.EQUILAYER_CONFIG;
 
     // ------------------------------------------------------------------
-    // 1. Monochrome Minimal SVG Line Icons (Zero Emojis)
+    // 1. Monochrome Minimal SVG / Path2D Vector Icons (Zero Emojis)
     // ------------------------------------------------------------------
+    const PATH_ICONS = {
+      cloud:      ["M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"],
+      code:       ["M16 18l6-6-6-6", "M8 6l-6 6 6 6", "M14 4l-4 16"],
+      nodes:      ["M12 5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z", "M5 15a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z", "M19 15a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z", "M10.5 9.2L6.5 15.6", "M13.5 9.2l4 6.4", "M7.5 17.5h9"],
+      cube:       ["M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z", "M3.27 6.96L12 12.01l8.73-5.05", "M12 22.08V12"],
+      smartphone: ["M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z", "M12 18h.01"],
+      layers:     ["M12 2L2 7l10 5 10-5-10-5z", "M2 17l10 5 10-5", "M2 12l10 5 10-5"],
+      globe:      ["M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z", "M2 12h20"],
+      link:       ["M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71", "M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"],
+      wrench:     ["M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"],
+      shield:     ["M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"],
+      bolt:       ["M13 2L3 14h9l-1 8 10-12h-9l1-8z"],
+      star:       ["M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"]
+    };
+
     const SVG_ICONS = {
       phone:    '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>',
       whatsapp: '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>',
@@ -298,14 +288,6 @@
       layers:   '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
       mail:     '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 6l-10 7L2 6"/>',
       globe:    '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
-      cloud:    '<path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/>',
-      link:     '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
-      code:     '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
-      wrench:   '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
-      bolt:     '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
-      shield:   '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
-      users:    '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>',
-      chart:    '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>',
       star:     '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>'
     };
 
@@ -318,6 +300,15 @@
     });
     const sheet = document.getElementById("services-sheet");
     document.getElementById("sheet-close").addEventListener("click", () => sheet.classList.remove("open"));
+
+    const toastEl = document.getElementById("toast");
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove("show"), 3200);
+    }
 
     function executeAction(item) {
       const a = item.action || "";
@@ -332,11 +323,11 @@
         else window.location.href = `mailto:${CFG.email}?subject=${encodeURIComponent("Inquiry via Equilayer AR Card")}`;
         return;
       }
-      if (a.startsWith("http")) { window.open(a, "_blank", "noopener"); }
+      if (a.startsWith("http")) window.open(a, "_blank", "noopener");
     }
 
     // ------------------------------------------------------------------
-    // 2. Equalized-Gap Scaling "Train" Carousel (NO clipping, EXACT equal gaps!)
+    // 2. Bottom Horizontal Equalized-Gap "Train" Carousel Dock (v3 Exact)
     // ------------------------------------------------------------------
     const items = CFG.dockItems || [
       { label: "Email", icon: "mail", action: "email" },
@@ -346,10 +337,7 @@
       { label: "Services", icon: "layers", action: "services" }
     ];
 
-    const SLOT = 84;
-    const BASE_CIRCLE = 60;
-    const VISUAL_GAP = 16; // Exact identical gap (px) between every adjacent button!
-
+    const SLOT = 84, BASE_CIRCLE = 60, VISUAL_GAP = 16;
     const carousel = document.getElementById("carousel");
     const dockEls = [];
 
@@ -378,86 +366,128 @@
     function scrollToItem(idx, smooth = true) {
       const el = dockEls[idx];
       if (!el) return;
-      const targetLeft = el.offsetLeft - (carousel.clientWidth / 2) + (el.offsetWidth / 2);
-      carousel.scrollTo({ left: targetLeft, behavior: smooth ? "smooth" : "auto" });
+      carousel.scrollTo({
+        left: el.offsetLeft - (carousel.clientWidth / 2) + (el.offsetWidth / 2),
+        behavior: smooth ? "smooth" : "auto"
+      });
     }
 
-    // Smooth scale curve as a function of distance in slots from center
     function scaleAt(absDist) {
       return Math.max(0.52, 1.14 - 0.62 * Math.tanh(absDist * 0.62));
     }
 
     function updateCarouselScales() {
       const scrollCenter = carousel.scrollLeft + carousel.clientWidth / 2;
-
-      // Compute exact scale & opacity for every item
       const scales = [];
-      let closestIdx = 0;
-      let closestDist = Infinity;
+      let closestIdx = 0, closestDist = Infinity;
 
       dockEls.forEach((el, idx) => {
-        const elCenter = el.offsetLeft + el.offsetWidth / 2;
-        const distPx = elCenter - scrollCenter;
-        const absSlots = Math.abs(distPx) / SLOT;
-        const sc = scaleAt(absSlots);
-        scales.push(sc);
-
-        if (Math.abs(distPx) < closestDist) {
-          closestDist = Math.abs(distPx);
-          closestIdx = idx;
-        }
+        const distPx = (el.offsetLeft + el.offsetWidth / 2) - scrollCenter;
+        scales.push(scaleAt(Math.abs(distPx) / SLOT));
+        if (Math.abs(distPx) < closestDist) { closestDist = Math.abs(distPx); closestIdx = idx; }
       });
 
-      // Compute exact X offset so the edge-to-edge visual gap between EVERY pair
-      // of neighboring circles equals VISUAL_GAP (16px) — zero uneven gaps!
       const shiftX = new Array(dockEls.length).fill(0);
-      // Right of closest item
       for (let i = closestIdx + 1; i < dockEls.length; i++) {
-        const prevCenter = (i - 1 - closestIdx) * SLOT + shiftX[i - 1];
-        const prevRight = prevCenter + (BASE_CIRCLE * scales[i - 1]) / 2;
-        const idealCenter = prevRight + VISUAL_GAP + (BASE_CIRCLE * scales[i]) / 2;
-        const rawCenter = (i - closestIdx) * SLOT;
-        shiftX[i] = idealCenter - rawCenter;
+        const prevC = (i - 1 - closestIdx) * SLOT + shiftX[i - 1];
+        const idealC = prevC + (BASE_CIRCLE * scales[i - 1]) / 2 + VISUAL_GAP + (BASE_CIRCLE * scales[i]) / 2;
+        shiftX[i] = idealC - (i - closestIdx) * SLOT;
       }
-      // Left of closest item
       for (let i = closestIdx - 1; i >= 0; i--) {
-        const nextCenter = (i + 1 - closestIdx) * SLOT + shiftX[i + 1];
-        const nextLeft = nextCenter - (BASE_CIRCLE * scales[i + 1]) / 2;
-        const idealCenter = nextLeft - VISUAL_GAP - (BASE_CIRCLE * scales[i]) / 2;
-        const rawCenter = (i - closestIdx) * SLOT;
-        shiftX[i] = idealCenter - rawCenter;
+        const nextC = (i + 1 - closestIdx) * SLOT + shiftX[i + 1];
+        const idealC = nextC - (BASE_CIRCLE * scales[i + 1]) / 2 - VISUAL_GAP - (BASE_CIRCLE * scales[i]) / 2;
+        shiftX[i] = idealC - (i - closestIdx) * SLOT;
       }
 
       dockEls.forEach((el, idx) => {
-        const elCenter = el.offsetLeft + el.offsetWidth / 2;
-        const absSlots = Math.abs(elCenter - scrollCenter) / SLOT;
-        const sc = scales[idx];
+        const absSlots = Math.abs((el.offsetLeft + el.offsetWidth / 2) - scrollCenter) / SLOT;
         const opacity = Math.max(0.40, 1.0 - Math.min(absSlots, 3) * 0.21);
         const liftY = Math.max(0, 8 - Math.min(absSlots, 1.2) * 7);
-
-        el.style.transform = `translate(${shiftX[idx].toFixed(1)}px, ${-liftY.toFixed(1)}px) scale(${sc.toFixed(3)})`;
+        el.style.transform = `translate(${shiftX[idx].toFixed(1)}px, ${-liftY.toFixed(1)}px) scale(${scales[idx].toFixed(3)})`;
         el.style.opacity = opacity.toFixed(2);
         el.classList.toggle("selected", idx === closestIdx);
       });
-
       selectedIndex = closestIdx;
     }
 
     let ticking = false;
     carousel.addEventListener("scroll", () => {
-      if (!ticking) {
-        ticking = true;
-        requestAnimationFrame(() => { updateCarouselScales(); ticking = false; });
-      }
+      if (!ticking) { ticking = true; requestAnimationFrame(() => { updateCarouselScales(); ticking = false; }); }
     }, { passive: true });
 
     // ------------------------------------------------------------------
-    // 3. Official 3D Equilayer Logo (Steady + Drag/Gyro Movable)
-    //    + Auto-Floating Thin Orbital Wireframe Rings & Glowing Nodes
-    //    Auto-framed cleanly in the visible space ABOVE the dock!
+    // 3. Billboarded Frosted-Glass Tech Stack Badge Sprite Builder
     // ------------------------------------------------------------------
-    function createOfficialEquilayer3DLogo() {
+    function createTechBadgeSprite(tech) {
+      const c = document.createElement("canvas");
+      const W = 512, H = 128;
+      c.width = W; c.height = H;
+      const ctx = c.getContext("2d");
+
+      const font = '700 44px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif';
+      ctx.font = font;
+      const label = tech.label || "";
+      const iconSize = 46;
+      const gap = 18;
+      const padX = 34;
+      const textW = ctx.measureText(label).width;
+      const pillW = Math.min(W - 12, padX * 2 + iconSize + gap + textW);
+      const pillH = 92;
+      const px = (W - pillW) / 2;
+      const py = (H - pillH) / 2;
+      const r = pillH / 2;
+
+      // Frosted dark navy glass pill
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(px, py, pillW, pillH, r);
+      const grad = ctx.createLinearGradient(px, py, px, py + pillH);
+      grad.addColorStop(0, "rgba(0, 44, 84, 0.88)");
+      grad.addColorStop(1, "rgba(0, 22, 46, 0.84)");
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = "rgba(253, 246, 246, 0.72)";
+      ctx.stroke();
+      ctx.restore();
+
+      // Subtle red left indicator dot inside icon ring? Keep clean monochrome white icon!
+      const startX = px + padX;
+      ctx.save();
+      ctx.translate(startX, H / 2 - iconSize / 2);
+      ctx.scale(iconSize / 24, iconSize / 24);
+      ctx.strokeStyle = "#FFFFFF";
+      ctx.lineWidth = 2.1;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      (PATH_ICONS[tech.icon] || PATH_ICONS.star).forEach(d => ctx.stroke(new Path2D(d)));
+      ctx.restore();
+
+      ctx.font = font;
+      ctx.fillStyle = "#FFFFFF";
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "left";
+      ctx.fillText(label, startX + iconSize + gap, H / 2 + 2);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
+      const sprite = new THREE.Sprite(mat);
+      sprite.scale.set(1.24, 0.31, 1);
+      sprite.userData = { tech };
+      return sprite;
+    }
+
+    // ------------------------------------------------------------------
+    // 4. Logo + Orbit Section from Attached option-b.html
+    //    (scale=0.018, logoGroup.scale=0.75, ring1=1.52, ring2=1.78, 65 particles)
+    //    + Auto-rotate AND Full 360° Manual Drag on Both Logo & Orbit!
+    // ------------------------------------------------------------------
+    function createEquilayer3DLogoWithTechOrbits() {
       const group = new THREE.Group();
+
       const lowerPts = [
         [22.63,45.01],[22.63,54.73],[22.63,59.90],[22.63,75.00],[22.63,84.54],[22.63,89.89],
         [60.00,105.00],[97.37,89.89],[97.37,74.99],[60.01,90.09],[37.54,81.02],[37.54,65.93],
@@ -466,124 +496,183 @@
       const upperPts = [
         [22.63,15.01],[22.63,29.90],[60.00,45.00],[97.37,29.90],[97.37,15.00],[60.01,30.10]
       ];
-      const toShape = pts => {
+
+      function toShape(pts) {
         const s = new THREE.Shape();
-        const sc = 0.022;
+        const scale = 0.018;
         pts.forEach(([x, y], i) => {
-          const px = (x - 60) * sc;
-          const py = -(y - 60) * sc;
-          if (i === 0) s.moveTo(px, py); else s.lineTo(px, py);
+          const px = (x - 60) * scale;
+          const py = -(y - 60) * scale;
+          if (i === 0) s.moveTo(px, py);
+          else s.lineTo(px, py);
         });
         s.closePath();
         return s;
-      };
-      const ext = { depth: 0.24, bevelEnabled: true, bevelThickness: 0.032, bevelSize: 0.02, bevelSegments: 4 };
+      }
 
-      const lowerGeo = new THREE.ExtrudeGeometry(toShape(lowerPts), ext);
-      lowerGeo.translate(0, 0, -ext.depth / 2);
-      group.add(new THREE.Mesh(lowerGeo, new THREE.MeshPhysicalMaterial({
-        color: "#0A4B88", metalness: 0.62, roughness: 0.18, clearcoat: 0.92, clearcoatRoughness: 0.08
-      })));
+      const extrudeOpts = { depth: 0.24, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.025, bevelSegments: 4 };
 
-      const upperGeo = new THREE.ExtrudeGeometry(toShape(upperPts), ext);
-      upperGeo.translate(0, 0, -ext.depth / 2);
-      group.add(new THREE.Mesh(upperGeo, new THREE.MeshPhysicalMaterial({
-        color: "#D60A24", metalness: 0.48, roughness: 0.16, clearcoat: 0.94, clearcoatRoughness: 0.06
-      })));
+      const lowerGeo = new THREE.ExtrudeGeometry(toShape(lowerPts), extrudeOpts);
+      lowerGeo.translate(0, 0, -extrudeOpts.depth / 2);
+      const lowerMesh = new THREE.Mesh(lowerGeo, new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color("#0A4A85"), metalness: 0.55, roughness: 0.22,
+        clearcoat: 0.85, clearcoatRoughness: 0.12, emissive: new THREE.Color("#001A33"), emissiveIntensity: 0.35
+      }));
+      group.add(lowerMesh);
 
-      const edgeMat = new THREE.LineBasicMaterial({ color: 0xfdf6f6, transparent: true, opacity: 0.72 });
+      const upperGeo = new THREE.ExtrudeGeometry(toShape(upperPts), extrudeOpts);
+      upperGeo.translate(0, 0, -extrudeOpts.depth / 2);
+      const upperMesh = new THREE.Mesh(upperGeo, new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color("#D40822"), metalness: 0.45, roughness: 0.20,
+        clearcoat: 0.90, clearcoatRoughness: 0.10, emissive: new THREE.Color("#450008"), emissiveIntensity: 0.30
+      }));
+      group.add(upperMesh);
+
+      const edgeMat = new THREE.LineBasicMaterial({ color: 0xfdf6f6, transparent: true, opacity: 0.52 });
       group.add(new THREE.LineSegments(new THREE.EdgesGeometry(lowerGeo, 28), edgeMat));
       group.add(new THREE.LineSegments(new THREE.EdgesGeometry(upperGeo, 28), edgeMat));
+
+      // Orbital rings (exact radii from user's attached option-b.html!)
+      const ring1 = new THREE.Mesh(
+        new THREE.TorusGeometry(1.52, 0.012, 12, 96),
+        new THREE.MeshBasicMaterial({ color: 0xfdf6f6, transparent: true, opacity: 0.38 })
+      );
+      ring1.rotation.x = Math.PI * 0.40;
+      ring1.rotation.y = Math.PI * 0.12;
+      group.add(ring1);
+
+      const ring2 = new THREE.Mesh(
+        new THREE.TorusGeometry(1.78, 0.008, 12, 96),
+        new THREE.MeshBasicMaterial({ color: 0xc5001a, transparent: true, opacity: 0.50 })
+      );
+      ring2.rotation.x = Math.PI * 0.58;
+      ring2.rotation.z = -Math.PI * 0.15;
+      group.add(ring2);
+
+      // Replace all dots with the 5 crisp orbiting Tech Stack glass badges!
+      const techList = CFG.techOrbit || [
+        { label: "Salesforce", icon: "cloud", desc: "CRM implementation, customization & support." },
+        { label: "Web Dev", icon: "code", desc: "Modern full-stack web engineering." },
+        { label: "ServiceNow", icon: "nodes", desc: "Workflow automation & enterprise portals." },
+        { label: "SAP", icon: "cube", desc: "ERP alignment & integration flows." },
+        { label: "App Dev", icon: "smartphone", desc: "Cross-platform mobile apps." }
+      ];
+
+      const badges = [];
+      techList.forEach((tech, i) => {
+        const sp = createTechBadgeSprite(tech);
+        const onInner = i % 2 === 0;
+        sp.userData.baseAngle = (i / techList.length) * Math.PI * 2;
+        sp.userData.radius = onInner ? 1.56 : 1.82;
+        sp.userData.speed = onInner ? 0.30 : -0.24;
+        sp.userData.tilt = onInner ? 0.42 : -0.46;
+        badges.push(sp);
+        group.add(sp);
+      });
+
+      // Exact 65-particle ambient halo from attached option-b.html!
+      const pCount = 65;
+      const pPositions = new Float32Array(pCount * 3);
+      for (let i = 0; i < pCount; i++) {
+        const r = 1.9 + Math.random() * 1.4;
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        pPositions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+        pPositions[i * 3 + 1] = r * Math.cos(phi) * 0.7;
+        pPositions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+      }
+      const pGeo = new THREE.BufferGeometry();
+      pGeo.setAttribute("position", new THREE.BufferAttribute(pPositions, 3));
+      const particles = new THREE.Points(
+        pGeo,
+        new THREE.PointsMaterial({ color: 0xfdf6f6, size: 0.032, transparent: true, opacity: 0.52 })
+      );
+      group.add(particles);
+
+      group.userData = { ring1, ring2, badges, particles, upperMesh };
       return group;
     }
 
     const canvas = document.getElementById("three-canvas");
-    const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+    const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 100);
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
 
-    scene.add(new THREE.AmbientLight(0xfdf6f6, 1.55));
-    const keyLight = new THREE.DirectionalLight(0xffffff, 2.4); keyLight.position.set(4, 6, 6); scene.add(keyLight);
-    const rimLight = new THREE.DirectionalLight(0xc5001a, 1.3); rimLight.position.set(-4, 2, -3); scene.add(rimLight);
-    const fillLight = new THREE.DirectionalLight(0x88c8ff, 1.0); fillLight.position.set(0, -4, 4); scene.add(fillLight);
+    scene.add(new THREE.AmbientLight(0xfdf6f6, 1.45));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.3); keyLight.position.set(3, 5, 5); scene.add(keyLight);
+    const rimLight = new THREE.DirectionalLight(0xc5001a, 1.25); rimLight.position.set(-4, 2, -2); scene.add(rimLight);
+    const fillLight = new THREE.DirectionalLight(0x6db3f2, 1.0); fillLight.position.set(0, -3, 3); scene.add(fillLight);
 
-    const heroGroup = new THREE.Group();
-    scene.add(heroGroup);
+    const gyroGroup = new THREE.Group();
+    scene.add(gyroGroup);
 
-    const logoGroup = createOfficialEquilayer3DLogo();
-    heroGroup.add(logoGroup);
+    const logoGroup = createEquilayer3DLogoWithTechOrbits();
+    logoGroup.position.set(0, 0.50, 0);
+    logoGroup.scale.setScalar(0.80);
+    gyroGroup.add(logoGroup);
 
-    const orbitGroup = new THREE.Group();
-    heroGroup.add(orbitGroup);
-
-    const ring1 = new THREE.Mesh(
-      new THREE.TorusGeometry(1.52, 0.008, 12, 128),
-      new THREE.MeshBasicMaterial({ color: 0xfdf6f6, transparent: true, opacity: 0.44 })
-    );
-    ring1.rotation.x = Math.PI * 0.41; ring1.rotation.y = 0.22;
-    orbitGroup.add(ring1);
-
-    const ring2 = new THREE.Mesh(
-      new THREE.TorusGeometry(1.78, 0.006, 12, 128),
-      new THREE.MeshBasicMaterial({ color: 0xc5001a, transparent: true, opacity: 0.58 })
-    );
-    ring2.rotation.x = Math.PI * 0.58; ring2.rotation.z = -0.24;
-    orbitGroup.add(ring2);
-
-    const nodeGeo = new THREE.SphereGeometry(0.04, 16, 16);
-    const matCream = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    const matRed = new THREE.MeshBasicMaterial({ color: 0xff3b52 });
-    const nodes = [];
-    for (let i = 0; i < 6; i++) {
-      const m = new THREE.Mesh(nodeGeo, i % 2 === 0 ? matCream : matRed);
-      m.userData = {
-        baseAngle: (i / 6) * Math.PI * 2,
-        radius: i % 2 === 0 ? 1.52 : 1.78,
-        speed: i % 2 === 0 ? 0.42 : -0.34,
-        tiltY: i % 2 === 0 ? 0.40 : -0.44
-      };
-      nodes.push(m);
-      orbitGroup.add(m);
-    }
-
-    // Automatically frame the 3D hero cleanly in the safe area between top HUD & bottom dock
     function layoutViewport() {
-      const w = window.innerWidth;
-      const h = window.innerHeight;
+      const w = window.innerWidth, h = window.innerHeight;
       renderer.setSize(w, h);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
-
-      // Pull back gracefully on narrow portrait phones so orbit rings NEVER clip side edges
       const isNarrow = w / h < 0.65;
-      camera.position.set(0, 0.0, isNarrow ? 6.4 : 5.7);
-      heroGroup.position.set(0, isNarrow ? 0.48 : 0.44, 0);
-      heroGroup.scale.setScalar(isNarrow ? 0.86 : 0.94);
-
+      camera.position.set(0, 0.18, isNarrow ? 5.9 : 5.2);
+      logoGroup.position.set(0, isNarrow ? 0.56 : 0.48, 0);
+      logoGroup.scale.setScalar(isNarrow ? 0.78 : 0.86);
       scrollToItem(selectedIndex, false);
       updateCarouselScales();
     }
     window.addEventListener("resize", layoutViewport);
 
-    // Logo Drag + Gyro State (Logo stays dead-steady when idle!)
+    // FULL 360° Manual Rotation + Gentle Idle Auto-Rotation on BOTH Logo & Orbit
     let targetRotX = 0, targetRotY = 0;
+    let velX = 0, velY = 0;
     let gyroX = 0, gyroY = 0, baseG = null, baseB = null;
-    let dragging = false, lastX = 0, lastY = 0;
+    let dragging = false, lastX = 0, lastY = 0, movedDist = 0;
 
-    canvas.addEventListener("pointerdown", e => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
+    canvas.addEventListener("pointerdown", e => {
+      dragging = true; lastX = e.clientX; lastY = e.clientY; movedDist = 0;
+      velX = 0; velY = 0;
+    });
+
     window.addEventListener("pointermove", e => {
       if (!dragging) return;
-      targetRotY += (e.clientX - lastX) * 0.011;
-      targetRotX += (e.clientY - lastY) * 0.011;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      movedDist += Math.hypot(dx, dy);
       lastX = e.clientX; lastY = e.clientY;
+      // Full unrestricted 360° manual control on both X and Y!
+      targetRotY += dx * 0.011;
+      targetRotX += dy * 0.011;
+      velY = dx * 0.008;
+      velX = dy * 0.008;
     });
-    window.addEventListener("pointerup", () => { dragging = false; });
+
+    window.addEventListener("pointerup", e => {
+      if (!dragging) return;
+      dragging = false;
+      // Crisp tap (< 8px) checks if user tapped one of the 5 orbiting tech stack badges
+      if (movedDist < 8) {
+        pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+        pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+        const hits = raycaster.intersectObjects(logoGroup.userData.badges, false);
+        if (hits.length) {
+          const t = hits[0].object.userData.tech;
+          showToast(`${t.label} — ${t.desc}`);
+        }
+      }
+    });
     window.addEventListener("pointercancel", () => { dragging = false; });
 
     document.getElementById("recenter-btn").addEventListener("click", () => {
-      targetRotX = 0; targetRotY = 0;
+      targetRotX = 0; targetRotY = 0; velX = 0; velY = 0;
       baseG = null; baseB = null; gyroX = 0; gyroY = 0;
       scrollToItem(Math.max(0, items.findIndex(x => x.defaultCenter)), true);
     });
@@ -592,21 +681,36 @@
     function animate() {
       requestAnimationFrame(animate);
       const t = clock.getElapsedTime();
+      const { ring1, ring2, badges, particles, upperMesh } = logoGroup.userData;
 
-      // 1. LOGO: Strictly steady — responds ONLY to user drag or phone gyro
-      logoGroup.rotation.y += (targetRotY + gyroY - logoGroup.rotation.y) * 0.14;
-      logoGroup.rotation.x += (targetRotX + gyroX - logoGroup.rotation.x) * 0.14;
+      // Auto-rotate gently when not dragging + momentum decay after drag
+      if (!dragging) {
+        targetRotY += velY + 0.0038;
+        targetRotX += velX;
+        velY *= 0.92;
+        velX *= 0.92;
+      }
 
-      // 2. ORBIT RINGS & NODES: Always gently floating/orbiting automatically
-      ring1.rotation.z = t * 0.22;
-      ring2.rotation.z = -t * 0.18;
-      orbitGroup.position.y = Math.sin(t * 1.1) * 0.035;
-      nodes.forEach(n => {
-        const a = n.userData.baseAngle + t * n.userData.speed;
-        n.position.set(
-          Math.cos(a) * n.userData.radius,
-          Math.sin(a) * n.userData.tiltY,
-          Math.sin(a) * n.userData.radius
+      logoGroup.rotation.y += (targetRotY - logoGroup.rotation.y) * 0.14;
+      logoGroup.rotation.x += (targetRotX - logoGroup.rotation.x) * 0.14;
+
+      // Subtle gyro response layered cleanly on parent group
+      gyroGroup.rotation.y += (gyroY - gyroGroup.rotation.y) * 0.12;
+      gyroGroup.rotation.x += (gyroX - gyroGroup.rotation.x) * 0.12;
+
+      // Auto-orbit rings, ambient particles & breathing upper red chevron
+      ring1.rotation.z = t * 0.28;
+      ring2.rotation.z = -t * 0.22;
+      particles.rotation.y = t * 0.06;
+      upperMesh.position.y = 0.015 + Math.sin(t * 1.8) * 0.018;
+
+      // Orbit all 5 tech stack billboard sprites smoothly around the rings
+      badges.forEach(sp => {
+        const a = sp.userData.baseAngle + t * sp.userData.speed;
+        sp.position.set(
+          Math.cos(a) * sp.userData.radius,
+          Math.sin(a * 1.15) * sp.userData.tilt,
+          Math.sin(a) * sp.userData.radius
         );
       });
 
@@ -627,8 +731,8 @@
       window.addEventListener("deviceorientation", e => {
         if (e.gamma === null || e.beta === null) return;
         if (baseG === null) { baseG = e.gamma; baseB = e.beta; }
-        gyroY = THREE.MathUtils.clamp(((e.gamma - baseG) / 42) * 0.42, -0.42, 0.42);
-        gyroX = THREE.MathUtils.clamp((-(e.beta - baseB) / 42) * 0.30, -0.30, 0.30);
+        gyroY = THREE.MathUtils.clamp(((e.gamma - baseG) / 42) * 0.36, -0.36, 0.36);
+        gyroX = THREE.MathUtils.clamp((-(e.beta - baseB) / 42) * 0.26, -0.26, 0.26);
       });
 
       const video = document.getElementById("camera-video");
