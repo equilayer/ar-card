@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>Equilayer — Option J: Volumetric Hologram Stack</title>
+  <meta name="theme-color" content="#002C54" />
+  <link rel="icon" type="image/svg+xml" href="./assets/equilayer-icon_navy_transparent.svg" />
+  <script type="importmap">
+    { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+  </script>
+  <script src="./config.js"></script>
+  <style>
+    :root { --navy:#002C54; --navy-deep:#00162B; --red:#C5001A; --cream:#FDF6F6; --ice:#bae6fd; --dock-slot:84px; }
+    * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+    html,body { width:100%; height:100dvh; overflow:hidden; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif; background:var(--navy-deep); color:var(--cream); touch-action:manipulation; }
+    #ambient-bg { position:fixed; inset:0; z-index:0; background:radial-gradient(circle at 50% 62%,rgba(56,189,248,0.22),transparent 46%),linear-gradient(165deg,#001428,#002C54 58%,#001122); }
+    #camera-video { position:fixed; inset:0; width:100%; height:100%; object-fit:cover; z-index:1; opacity:0; transition:opacity .4s; }
+    #camera-video.active { opacity:1; }
+    #three-canvas { position:fixed; inset:0; width:100%; height:100%; z-index:3; touch-action:none; cursor:grab; }
+
+    #splash { position:fixed; inset:0; z-index:40; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:28px; text-align:center; background:linear-gradient(170deg,#002C54,#001428); transition:opacity .35s,visibility .35s; }
+    #splash.hidden { opacity:0; visibility:hidden; pointer-events:none; }
+    .splash-logo { width:58px; height:58px; margin-bottom:14px; }
+    .splash-wordmark { width:min(240px,68vw); margin-bottom:12px; }
+    .splash-sub { font-size:12px; letter-spacing:.18em; text-transform:uppercase; color:var(--ice); margin-bottom:10px; }
+    .splash-desc { max-width:300px; font-size:13.5px; line-height:1.5; color:rgba(253,246,246,.72); margin-bottom:24px; }
+    .btn-primary { background:var(--red); color:var(--cream); border:none; padding:14px 28px; border-radius:999px; font-size:14.5px; font-weight:650; cursor:pointer; box-shadow:0 10px 26px rgba(197,0,26,.42); }
+
+    #hud-top { position:fixed; top:max(12px,env(safe-area-inset-top)); left:12px; right:12px; z-index:25; display:flex; justify-content:space-between; align-items:center; gap:6px; opacity:0; transition:opacity .3s; }
+    #hud-top.visible { opacity:1; }
+    .switcher { display:inline-flex; gap:2px; padding:3px; border-radius:999px; background:rgba(0,22,44,.74); border:1px solid rgba(186,230,253,.28); backdrop-filter:blur(12px); overflow-x:auto; max-width:calc(100% - 72px); scrollbar-width:none; }
+    .switcher::-webkit-scrollbar { display:none; }
+    .switcher a { padding:5px 7px; border-radius:999px; font-size:10.5px; font-weight:700; color:rgba(253,246,246,.72); text-decoration:none; flex-shrink:0; }
+    .switcher a.active { background:var(--red); color:var(--cream); }
+    .hud-btn { padding:6px 12px; border-radius:999px; background:rgba(0,22,44,.74); border:1px solid rgba(186,230,253,.28); color:var(--cream); font-size:11px; font-weight:650; cursor:pointer; backdrop-filter:blur(12px); flex-shrink:0; }
+
+    #toast { position:fixed; left:50%; top:max(60px,calc(env(safe-area-inset-top)+46px)); transform:translateX(-50%) translateY(-8px); z-index:28; width:min(330px,88vw); padding:11px 15px; border-radius:14px; background:rgba(0,24,48,.92); border:1px solid rgba(186,230,253,.55); font-size:12px; line-height:1.45; color:var(--cream); text-align:center; opacity:0; pointer-events:none; transition:opacity .22s,transform .22s; backdrop-filter:blur(14px); }
+    #toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+    /* v3 Bottom Horizontal Scaling Train Carousel Dock */
+    #dock-shell { position:fixed; left:0; right:0; bottom:0; z-index:20; padding:0 0 max(14px,env(safe-area-inset-bottom)); background:linear-gradient(180deg,rgba(0,20,40,0) 0%,rgba(0,20,40,.6) 28%,rgba(0,14,30,.9) 100%); backdrop-filter:blur(14px); border-top:1px solid rgba(186,230,253,.18); border-top-left-radius:26px; border-top-right-radius:26px; opacity:0; transform:translateY(20px); transition:opacity .38s,transform .38s; }
+    #dock-shell.visible { opacity:1; transform:translateY(0); }
+    #carousel { display:flex; align-items:center; overflow-x:auto; scroll-snap-type:x mandatory; scroll-behavior:smooth; scrollbar-width:none; padding:34px calc(50vw - (var(--dock-slot)/2)) 14px; gap:0; }
+    #carousel::-webkit-scrollbar { display:none; }
+    .dock-item { flex:0 0 var(--dock-slot); display:flex; flex-direction:column; align-items:center; gap:8px; scroll-snap-align:center; scroll-snap-stop:always; background:none; border:none; color:var(--cream); cursor:pointer; transform-origin:center center; will-change:transform,opacity; }
+    .dock-circle { width:60px; height:60px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:rgba(253,246,246,.1); border:1.5px solid rgba(186,230,253,.32); box-shadow:0 8px 18px rgba(0,10,24,.32); }
+    .dock-circle svg { width:25px; height:25px; stroke:var(--cream); }
+    .dock-label { font-size:12px; font-weight:600; color:rgba(253,246,246,.78); white-space:nowrap; }
+    .dock-item.selected .dock-circle { background:rgba(197,0,26,.24); border:2.5px solid var(--red); box-shadow:0 0 0 4px rgba(197,0,26,.22),0 0 20px rgba(197,0,26,.52); }
+    .dock-item.selected .dock-label { color:#fff; font-weight:750; }
+    #dock-hint { text-align:center; font-size:10.5px; letter-spacing:.05em; color:rgba(253,246,246,.54); }
+
+    #services-sheet { position:fixed; left:0; right:0; bottom:0; z-index:50; max-height:76dvh; background:rgba(0,24,48,.96); border-top:2px solid var(--red); border-top-left-radius:24px; border-top-right-radius:24px; padding:16px 20px max(26px,env(safe-area-inset-bottom)); transform:translateY(105%); transition:transform .28s; overflow-y:auto; }
+    #services-sheet.open { transform:translateY(0); }
+    .sheet-handle { width:38px; height:4px; border-radius:99px; background:rgba(253,246,246,.25); margin:0 auto 12px; }
+    .sheet-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+    .sheet-close { background:rgba(253,246,246,.12); border:none; color:var(--cream); width:30px; height:30px; border-radius:50%; font-size:18px; cursor:pointer; }
+    .service-item { padding:12px 13px; border-radius:13px; background:rgba(253,246,246,.06); border:1px solid rgba(253,246,246,.12); margin-bottom:9px; }
+    .service-item h3 { font-size:13px; font-weight:650; margin-bottom:3px; display:flex; align-items:center; gap:7px; }
+    .service-item h3::before { content:""; width:6px; height:6px; border-radius:2px; background:var(--red); }
+    .service-item p { font-size:12px; line-height:1.45; color:rgba(253,246,246,.72); }
+  </style>
+</head>
+<body>
+  <div id="ambient-bg"></div>
+  <video id="camera-video" autoplay playsinline muted></video>
+  <canvas id="three-canvas"></canvas>
+
+  <div id="splash">
+    <img class="splash-logo" src="./assets/equilayer-icon_reverse-cream_transparent.svg" alt="Equilayer" />
+    <img class="splash-wordmark" src="./assets/equilayer-logo_reverse-cream_transparent.svg" alt="Equilayer" />
+    <div class="splash-sub">Option J · Volumetric Hologram Stack</div>
+    <p class="splash-desc">Three glowing blueprint glass layers hovering inside a vertical holographic beam beneath the 3D Equilayer logo.</p>
+    <button class="btn-primary" id="btn-launch">Project Hologram</button>
+  </div>
+
+  <div id="hud-top">
+    <div class="switcher">
+      <a href="./option-a.html">A</a><a href="./option-b.html">B</a><a href="./option-c.html">C</a>
+      <a href="./option-d.html">D</a><a href="./option-e.html">E</a><a href="./option-f.html">F</a>
+      <a href="./option-g.html">G</a><a href="./option-h.html">H</a><a href="./option-i.html">I</a><a class="active" href="./option-j.html">J</a>
+    </div>
+    <button class="hud-btn" id="recenter-btn">Reset</button>
+  </div>
+
+  <div id="toast"></div>
+
+  <div id="dock-shell">
+    <div id="carousel"></div>
+    <div id="dock-hint">Tap any glass layer · Swipe dock to select</div>
+  </div>
+
+  <div id="services-sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header"><h2>Services Quick Highlights</h2><button class="sheet-close" id="sheet-close">×</button></div>
+    <div id="service-list"></div>
+  </div>
+
+  <script type="module">
+    import * as THREE from "three";
+    const CFG = window.EQUILAYER_CONFIG;
+    const SVG_ICONS = {
+      phone:'<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>',
+      calendar:'<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+      linkedin:'<path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect x="2" y="9" width="4" height="12"/><circle cx="4" cy="4" r="2"/>',
+      layers:'<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
+      mail:'<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 6l-10 7L2 6"/>',
+      star:'<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>'
+    };
+
+    const sList=document.getElementById("service-list");
+    CFG.services.forEach(s=>{const e=document.createElement("div");e.className="service-item";e.innerHTML=`<h3>${s.title}</h3><p>${s.desc}</p>`;sList.appendChild(e);});
+    const sheet=document.getElementById("services-sheet");
+    document.getElementById("sheet-close").addEventListener("click",()=>sheet.classList.remove("open"));
+    const toastEl=document.getElementById("toast"); let tt=null;
+    const toast=m=>{toastEl.innerHTML=m;toastEl.classList.add("show");clearTimeout(tt);tt=setTimeout(()=>toastEl.classList.remove("show"),3400);};
+    function exec(item){const a=item.action||"";if(a==="services")return sheet.classList.add("open");if(a==="book")return window.open(CFG.bookingUrl,"_blank");if(a==="linkedin")return window.open(CFG.linkedinUrl,"_blank");if(a==="email")return location.href=`mailto:${CFG.email}`;if(a==="call")return CFG.whatsappNumber?window.open(`https://wa.me/${CFG.whatsappNumber}`,"_blank"):(CFG.phoneNumber?location.href=`tel:${CFG.phoneNumber}`:location.href=`mailto:${CFG.email}`);}
+
+    const items=CFG.dockItems||[{label:"Email",icon:"mail",action:"email"},{label:"Call",icon:"phone",action:"call"},{label:"Book",icon:"calendar",action:"book",defaultCenter:true},{label:"LinkedIn",icon:"linkedin",action:"linkedin"},{label:"Services",icon:"layers",action:"services"}];
+    const SLOT=84,BASE_C=60,GAP=16,carousel=document.getElementById("carousel"),dockEls=[];
+    items.forEach((it,i)=>{const b=document.createElement("button");b.type="button";b.className="dock-item";b.innerHTML=`<div class="dock-circle"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${SVG_ICONS[it.icon]||SVG_ICONS.star}</svg></div><span class="dock-label">${it.label}</span>`;b.addEventListener("click",()=>i===sel?exec(it):scrollTo(i,true));carousel.appendChild(b);dockEls.push(b);});
+    let sel=Math.max(0,items.findIndex(x=>x.defaultCenter));
+    const scrollTo=(i,sm=true)=>{const el=dockEls[i];if(el)carousel.scrollTo({left:el.offsetLeft-(carousel.clientWidth/2)+(el.offsetWidth/2),behavior:sm?"smooth":"auto"});};
+    const scAt=d=>Math.max(0.52,1.14-0.62*Math.tanh(d*0.62));
+    function updDock(){const cc=carousel.scrollLeft+carousel.clientWidth/2,scs=[];let ci=0,cd=1e9;dockEls.forEach((el,i)=>{const dp=(el.offsetLeft+el.offsetWidth/2)-cc;scs.push(scAt(Math.abs(dp)/SLOT));if(Math.abs(dp)<cd){cd=Math.abs(dp);ci=i;}});const sx=new Array(dockEls.length).fill(0);for(let i=ci+1;i<dockEls.length;i++)sx[i]=((i-1-ci)*SLOT+sx[i-1]+BASE_C*scs[i-1]/2+GAP+BASE_C*scs[i]/2)-(i-ci)*SLOT;for(let i=ci-1;i>=0;i--)sx[i]=((i+1-ci)*SLOT+sx[i+1]-BASE_C*scs[i+1]/2-GAP-BASE_C*scs[i]/2)-(i-ci)*SLOT;dockEls.forEach((el,i)=>{const d=Math.abs((el.offsetLeft+el.offsetWidth/2)-cc)/SLOT;el.style.transform=`translate(${sx[i].toFixed(1)}px,${-Math.max(0,8-Math.min(d,1.2)*7).toFixed(1)}px) scale(${scs[i].toFixed(3)})`;el.style.opacity=Math.max(.4,1-Math.min(d,3)*.21).toFixed(2);el.classList.toggle("selected",i===ci);});sel=ci;}
+    carousel.addEventListener("scroll",()=>requestAnimationFrame(updDock),{passive:true});
+
+    function createLogo(){
+      const g=new THREE.Group();
+      const lPts=[[22.63,45.01],[22.63,54.73],[22.63,59.90],[22.63,75.00],[22.63,84.54],[22.63,89.89],[60.00,105.00],[97.37,89.89],[97.37,74.99],[60.01,90.09],[37.54,81.02],[37.54,65.93],[60.00,74.99],[97.37,59.90],[97.37,45.00],[60.01,60.09]];
+      const uPts=[[22.63,15.01],[22.63,29.90],[60.00,45.00],[97.37,29.90],[97.37,15.00],[60.01,30.10]];
+      const shp=pts=>{const s=new THREE.Shape();pts.forEach(([x,y],i)=>i?s.lineTo((x-60)*0.017,-(y-60)*0.017):s.moveTo((x-60)*0.017,-(y-60)*0.017));s.closePath();return s;};
+      const ext={depth:.20,bevelEnabled:true,bevelThickness:.028,bevelSize:.018,bevelSegments:4};
+      const lg=new THREE.ExtrudeGeometry(shp(lPts),ext);lg.translate(0,0,-ext.depth/2);
+      const ug=new THREE.ExtrudeGeometry(shp(uPts),ext);ug.translate(0,0,-ext.depth/2);
+      g.add(new THREE.Mesh(lg,new THREE.MeshPhysicalMaterial({color:"#0A4B88",metalness:.62,roughness:.18,clearcoat:.92})));
+      g.add(new THREE.Mesh(ug,new THREE.MeshPhysicalMaterial({color:"#D60A24",metalness:.48,roughness:.16,clearcoat:.94})));
+      const em=new THREE.LineBasicMaterial({color:0xfdf6f6,transparent:true,opacity:.72});
+      g.add(new THREE.LineSegments(new THREE.EdgesGeometry(lg,28),em),new THREE.LineSegments(new THREE.EdgesGeometry(ug,28),em));
+      return g;
+    }
+
+    function makeGlassSlab(label, desc, yPos, isTop){
+      const c=document.createElement("canvas"); c.width=1024; c.height=640; const ctx=c.getContext("2d");
+      const bg=ctx.createLinearGradient(0,0,1024,640);
+      bg.addColorStop(0,isTop?"rgba(186,230,253,0.38)":"rgba(125,211,252,0.28)");
+      bg.addColorStop(0.5,"rgba(0,44,84,0.26)");
+      bg.addColorStop(1,"rgba(186,230,253,0.34)");
+      ctx.fillStyle=bg; ctx.fillRect(0,0,1024,640);
+      ctx.strokeStyle="rgba(224,242,254,0.88)"; ctx.lineWidth=14; ctx.strokeRect(10,10,1004,620);
+      ctx.strokeStyle="rgba(197,0,26,0.55)"; ctx.lineWidth=4; ctx.strokeRect(36,36,952,568);
+      ctx.font='700 62px -apple-system,Segoe UI,Inter,sans-serif';
+      ctx.fillStyle="#FFFFFF"; ctx.textAlign="center"; ctx.textBaseline="middle";
+      ctx.shadowColor="rgba(0,12,28,0.8)"; ctx.shadowBlur=16;
+      ctx.fillText(label,512,320);
+
+      const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace;
+      const geo=new THREE.PlaneGeometry(2.15,1.34);
+      const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,opacity:0.95,side:THREE.DoubleSide,depthWrite:false});
+      const m=new THREE.Mesh(geo,mat);
+      m.rotation.x=-Math.PI/2;
+      m.position.y=yPos;
+      m.userData={label,desc,baseY:yPos};
+      return m;
+    }
+
+    const canvas=document.getElementById("three-canvas");
+    const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+    const scene=new THREE.Scene();
+    const camera=new THREE.PerspectiveCamera(44,innerWidth/innerHeight,.1,100);
+    scene.add(new THREE.AmbientLight(0xfdf6f6,1.5));
+    const kl=new THREE.DirectionalLight(0xffffff,2.4);kl.position.set(3,5,5);scene.add(kl);
+    const rl=new THREE.DirectionalLight(0x7dd3fc,1.4);rl.position.set(-4,2,-2);scene.add(rl);
+
+    const gyroG=new THREE.Group();scene.add(gyroG);
+    const root=new THREE.Group();gyroG.add(root);
+
+    // Crown official 3D Equilayer logo above the 3 stacked glass slabs
+    const logo=createLogo(); logo.position.y=0.92; logo.scale.setScalar(0.86); root.add(logo);
+
+    // 3 Volumetric Blueprint Glass Slabs
+    const slabs=[
+      makeGlassSlab("AI & Automation", "Workflow automation, smart assistants & enterprise integration accelerators.", 0.08, true),
+      makeGlassSlab("Salesforce · SAP · ServiceNow", "Core CRM, ERP & ITSM consulting, customization, and unified API layers.", -0.52, false),
+      makeGlassSlab("Web & App Cloud", "Responsive full-stack web apps, mobile apps & scalable cloud foundations.", -1.12, false)
+    ];
+    slabs.forEach(s=>root.add(s));
+
+    // Vertical holographic corner laser beams linking all 3 slabs
+    const beamMat=new THREE.LineBasicMaterial({color:0xbae6fd,transparent:true,opacity:0.55});
+    [[-1.06,-0.66],[1.06,-0.66],[-1.06,0.66],[1.06,0.66]].forEach(([x,z])=>{
+      const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x,0.10,z),new THREE.Vector3(x,-1.28,z)]);
+      root.add(new THREE.Line(g,beamMat));
+    });
+
+    // Translucent volumetric projection cone rising from base
+    const cone=new THREE.Mesh(
+      new THREE.CylinderGeometry(1.15,1.38,2.2,4,1,true),
+      new THREE.MeshBasicMaterial({color:0x7dd3fc,transparent:true,opacity:0.06,side:THREE.DoubleSide,depthWrite:false})
+    );
+    cone.rotation.y=Math.PI/4; cone.position.y=-0.38; root.add(cone);
+
+    function layout(){
+      renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+      const n=innerWidth/innerHeight<0.65;
+      camera.position.set(0,1.25,n?6.1:5.3);
+      camera.lookAt(0,-0.05,0);
+      root.position.set(0,n?0.42:0.32,0);
+      root.scale.setScalar(n?0.88:0.96);
+      scrollTo(sel,false);updDock();
+    }
+    addEventListener("resize",layout);
+
+    let rY=0.35,rX=0.05,vY=0,vX=0,gX=0,gY=0,bg=null,bb=null,drag=false,lx=0,ly=0,md=0;
+    const rc=new THREE.Raycaster(),pt=new THREE.Vector2();
+    canvas.addEventListener("pointerdown",e=>{drag=true;lx=e.clientX;ly=e.clientY;md=0;vX=vY=0;});
+    addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-lx,dy=e.clientY-ly;md+=Math.hypot(dx,dy);lx=e.clientX;ly=e.clientY;rY+=dx*.011;rX+=dy*.008;vY=dx*.007;vX=dy*.005;});
+    addEventListener("pointerup",e=>{if(!drag)return;drag=false;if(md<8){pt.x=e.clientX/innerWidth*2-1;pt.y=-e.clientY/innerHeight*2+1;rc.setFromCamera(pt,camera);const h=rc.intersectObjects(slabs,false);if(h.length){const d=h[0].object.userData;toast(`<b>${d.label}</b><br/>${d.desc}`);}}});
+    document.getElementById("recenter-btn").addEventListener("click",()=>{rY=0.35;rX=0.05;vX=vY=0;bg=bb=null;gX=gY=0;scrollTo(Math.max(0,items.findIndex(x=>x.defaultCenter)),true);});
+
+    const clk=new THREE.Clock();
+    function anim(){
+      requestAnimationFrame(anim);const t=clk.getElapsedTime();
+      if(!drag){rY+=vY+0.0024;rX+=vX;vY*=0.92;vX*=0.92;}
+      root.rotation.y+=(rY-root.rotation.y)*0.12;
+      root.rotation.x+=(rX-root.rotation.x)*0.12;
+      gyroG.rotation.y+=(gY-gyroG.rotation.y)*0.12;
+      gyroG.rotation.x+=(gX-gyroG.rotation.x)*0.12;
+      slabs.forEach((s,i)=>{s.position.y=s.userData.baseY+Math.sin(t*1.2+i*0.9)*0.025;});
+      renderer.render(scene,camera);
+    }
+
+    document.getElementById("btn-launch").addEventListener("click",async()=>{
+      document.getElementById("splash").classList.add("hidden");
+      document.getElementById("hud-top").classList.add("visible");
+      document.getElementById("dock-shell").classList.add("visible");
+      requestAnimationFrame(layout);anim();
+      if(typeof DeviceOrientationEvent!=="undefined"&&typeof DeviceOrientationEvent.requestPermission==="function"){try{await DeviceOrientationEvent.requestPermission();}catch(_){}}
+      addEventListener("deviceorientation",e=>{if(e.gamma===null||e.beta===null)return;if(bg===null){bg=e.gamma;bb=e.beta;}gY=THREE.MathUtils.clamp((e.gamma-bg)/42*.3,-.3,.3);gX=THREE.MathUtils.clamp(-(e.beta-bb)/42*.2,-.2,.2);});
+      const v=document.getElementById("camera-video");
+      if(navigator.mediaDevices?.getUserMedia){try{v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});await v.play();v.classList.add("active");}catch(_){}}
+    });
+  </script>
+</body>
+</html>
