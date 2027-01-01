@@ -263,11 +263,12 @@
     meshNet.add(new THREE.LineSegments(lGeo,new THREE.LineBasicMaterial({color:0x7dd3fc,transparent:true,opacity:0.26,blending:THREE.AdditiveBlending})));
     root.add(meshNet);
 
-    // 2. Quantum Multi-Axis Gyroscope Rings + Streaking Photon Data Packets
+    // 2. Quantum Multi-Axis Gyroscope Rings + Streaking Photon Data Packets3
+    //-To commented quantum rings
     const gyroDefs = [
-      { r:1.70, tube:0.014, color:0x38bdf8, rx:0.62, ry:0.15, rz:0.35, spdX:0.18, spdY:0.42, spdZ:0.08, pCount:3, pSpeed:1.35 },
+      /*{ r:1.70, tube:0.014, color:0x38bdf8, rx:0.62, ry:0.15, rz:0.35, spdX:0.18, spdY:0.42, spdZ:0.08, pCount:3, pSpeed:1.35 },
       { r:1.82, tube:0.012, color:0xff2a4b, rx:-0.78, ry:0.42, rz:-0.25, spdX:-0.22, spdY:-0.28, spdZ:0.12, pCount:2, pSpeed:-1.10 },
-      { r:1.94, tube:0.011, color:0x60a5fa, rx:0.25, ry:-0.85, rz:0.88, spdX:0.12, spdY:0.24, spdZ:-0.16, pCount:3, pSpeed:0.95 }
+      { r:1.94, tube:0.011, color:0x60a5fa, rx:0.25, ry:-0.85, rz:0.88, spdX:0.12, spdY:0.24, spdZ:-0.16, pCount:3, pSpeed:0.95 }*/
     ];
     const quantumRings = [];
     const photonGeo = new THREE.SphereGeometry(0.042, 10, 10);
@@ -278,13 +279,13 @@
         new THREE.TorusGeometry(def.r, def.tube, 12, 128),
         new THREE.MeshBasicMaterial({ color:def.color, transparent:true, opacity:0.68, blending:THREE.AdditiveBlending, depthWrite:false })
       );
-      grp.add(torus);
+      //grp.add(torus); //-To commented quantum rings
       // Thin outer halo shell
       const halo = new THREE.Mesh(
         new THREE.TorusGeometry(def.r, def.tube * 3.1, 8, 96),
         new THREE.MeshBasicMaterial({ color:def.color, transparent:true, opacity:0.16, blending:THREE.AdditiveBlending, depthWrite:false })
       );
-      grp.add(halo);
+      //grp.add(halo); //-To commented quantum rings
       // Photon packets + fading short tail
       const packets = [];
       for (let k=0; k<def.pCount; k++) {
@@ -304,7 +305,7 @@
         grp.add(dot, tail);
         packets.push({ dot, tail, tailPos, tailSegs, phase:(k/def.pCount)*Math.PI*2 });
       }
-      root.add(grp);
+      //root.add(grp); //-To commented quantum rings
       quantumRings.push({ grp, def, packets });
     });
 
@@ -340,7 +341,7 @@
       const tetherGeo = new THREE.BufferGeometry().setFromPoints([anchor, new THREE.Vector3()]);
       const tetherColor = i%2===0 ? 0x38bdf8 : 0xff5a76;
       const tether = new THREE.Line(tetherGeo, new THREE.LineBasicMaterial({ color:tetherColor, transparent:true, opacity:0.55, blending:THREE.AdditiveBlending, depthWrite:false }));
-      meshNet.add(tether);
+      //meshNet.add(tether); //-To commented quantum rings
       tethers.push({ tether, anchor, sp });
     });
 
