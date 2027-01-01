@@ -6,7 +6,7 @@
 window.EQUILAYER_CONFIG = {
   companyName: "Equilayer Technologies",
   shortName: "EQUILAYER",
-  tagline: "IT Consulting & Cloud Solutions",
+  tagline: "IT Consulting & Services",
   subTagline: "Salesforce · Full-Stack · Web Engineering",
   location: "Surat, Gujarat, India",
 
@@ -31,18 +31,17 @@ window.EQUILAYER_CONFIG = {
     cream: "#FDF6F6"
   },
 
-  // ------------------------------------------------------------------
-  // OPTION B — Bottom Horizontal "Train" Carousel Buttons
-  // Add or remove as many items as you like! Scaling & snap adjust automatically.
-  //
-  // Available monochrome SVG icons (zero emojis):
-  //   "mail" | "phone" | "whatsapp" | "calendar" | "linkedin" | "layers"
-  //   "globe" | "cloud" | "link" | "code" | "wrench" | "bolt"
-  //   "shield" | "users" | "chart" | "star"
-  //
-  // action values: "email" | "call" | "book" | "linkedin" | "services" | "website"
-  //                or any full https://... URL
-  // ------------------------------------------------------------------
+  // Orbiting Tech Stack Glass Badges (replace all dots around the 3D logo)
+  // Icons: "cloud" | "code" | "nodes" | "cube" | "smartphone" | "layers" | "globe" | "link" | "wrench" | "shield" | "bolt" | "star"
+  techOrbit: [
+    { label: "Salesforce", icon: "cloud",      desc: "CRM implementation, customization, Industry Clouds & ongoing support." },
+    { label: "Web Dev",    icon: "code",       desc: "Modern, responsive full-stack web applications engineered to scale." },
+    { label: "ServiceNow", icon: "nodes",      desc: "Workflow automation, ITSM orchestration & enterprise service portals." },
+    { label: "SAP",        icon: "cube",       desc: "Enterprise ERP alignment, integration flows & data connectivity." },
+    { label: "App Dev",    icon: "smartphone", desc: "Cross-platform mobile apps designed for performance and clean UX." }
+  ],
+
+  // Bottom Horizontal "Train" Carousel Buttons (add/remove freely!)
   dockItems: [
     { label: "Email",    icon: "mail",     action: "email" },
     { label: "Call",     icon: "phone",    action: "call" },
