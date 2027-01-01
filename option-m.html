@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>Equilayer — Option M: Reactor Ring Array AR</title>
+  <meta name="theme-color" content="#002C54" />
+  <link rel="icon" type="image/svg+xml" href="./assets/equilayer-icon_navy_transparent.svg" />
+  <script type="importmap">
+    { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+  </script>
+  <script src="./config.js"></script>
+  <style>
+    :root { --navy:#002C54; --navy-deep:#00162B; --red:#C5001A; --cream:#FDF6F6; --cyan:#7dd3fc; --dock-slot:84px; }
+    * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+    html,body { width:100%; height:100dvh; overflow:hidden; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif; background:var(--navy-deep); color:var(--cream); touch-action:manipulation; }
+    #ambient-bg { position:fixed; inset:0; z-index:0; background:radial-gradient(circle at 50% 38%,rgba(56,189,248,0.24),transparent 48%),radial-gradient(circle at 50% 72%,rgba(197,0,26,0.16),transparent 42%),linear-gradient(165deg,#001428,#002C54 58%,#001122); }
+    #camera-video { position:fixed; inset:0; width:100%; height:100%; object-fit:cover; z-index:1; opacity:0; transition:opacity .4s; }
+    #camera-video.active { opacity:1; }
+    #three-canvas { position:fixed; inset:0; width:100%; height:100%; z-index:3; touch-action:none; cursor:grab; }
+
+    #splash { position:fixed; inset:0; z-index:40; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:28px; text-align:center; background:linear-gradient(170deg,#002C54,#001428); transition:opacity .35s,visibility .35s; }
+    #splash.hidden { opacity:0; visibility:hidden; pointer-events:none; }
+    .splash-logo { width:58px; height:58px; margin-bottom:14px; }
+    .splash-wordmark { width:min(240px,68vw); margin-bottom:12px; }
+    .splash-sub { font-size:12px; letter-spacing:.18em; text-transform:uppercase; color:var(--cyan); margin-bottom:10px; }
+    .splash-desc { max-width:310px; font-size:13.5px; line-height:1.5; color:rgba(253,246,246,.72); margin-bottom:24px; }
+    .btn-primary { background:var(--red); color:var(--cream); border:none; padding:14px 28px; border-radius:999px; font-size:14.5px; font-weight:650; cursor:pointer; box-shadow:0 10px 26px rgba(197,0,26,.42); }
+
+    #hud-top { position:fixed; top:max(12px,env(safe-area-inset-top)); left:12px; right:12px; z-index:25; display:flex; justify-content:space-between; align-items:center; gap:6px; opacity:0; transition:opacity .3s; }
+    #hud-top.visible { opacity:1; }
+    .switcher { display:inline-flex; gap:2px; padding:3px; border-radius:999px; background:rgba(0,22,44,.74); border:1px solid rgba(125,211,252,.28); backdrop-filter:blur(12px); overflow-x:auto; max-width:calc(100% - 72px); scrollbar-width:none; }
+    .switcher::-webkit-scrollbar { display:none; }
+    .switcher a { padding:5px 7px; border-radius:999px; font-size:10.5px; font-weight:700; color:rgba(253,246,246,.72); text-decoration:none; flex-shrink:0; }
+    .switcher a.active { background:var(--red); color:var(--cream); }
+    .hud-btn { padding:6px 12px; border-radius:999px; background:rgba(0,22,44,.74); border:1px solid rgba(125,211,252,.28); color:var(--cream); font-size:11px; font-weight:650; cursor:pointer; backdrop-filter:blur(12px); flex-shrink:0; }
+
+    /* AI Prompt Bar */
+    #ai-bar-wrap { position:fixed; left:14px; right:14px; bottom:calc(154px + env(safe-area-inset-bottom)); z-index:22; display:flex; flex-direction:column; align-items:center; gap:8px; opacity:0; transition:opacity .4s; pointer-events:none; }
+    #ai-bar-wrap.visible { opacity:1; pointer-events:auto; }
+    #ai-reply { display:none; width:min(360px,100%); padding:10px 14px; border-radius:14px; background:rgba(0,24,48,.92); border:1px solid rgba(125,211,252,.45); font-size:12px; line-height:1.45; color:var(--cream); backdrop-filter:blur(16px); box-shadow:0 12px 30px rgba(0,0,0,.45); }
+    #ai-reply.show { display:block; }
+    #ai-reply a { color:var(--cyan); font-weight:700; text-decoration:none; }
+    .ai-form { width:min(360px,100%); display:flex; align-items:center; gap:8px; padding:6px 8px 6px 14px; border-radius:999px; background:rgba(0,24,48,.78); border:1px solid rgba(125,211,252,.42); backdrop-filter:blur(16px); box-shadow:0 8px 24px rgba(0,10,24,.38); }
+    .ai-form svg { width:17px; height:17px; stroke:var(--cyan); flex-shrink:0; }
+    .ai-form input { flex:1; background:none; border:none; outline:none; color:var(--cream); font-size:12.5px; min-width:0; }
+    .ai-form input::placeholder { color:rgba(253,246,246,.58); }
+    .ai-send { width:32px; height:32px; border-radius:50%; border:none; background:rgba(125,211,252,.22); color:var(--cream); cursor:pointer; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+
+    /* v3 Bottom Horizontal Scaling Train Carousel Dock */
+    #dock-shell { position:fixed; left:0; right:0; bottom:0; z-index:20; padding:0 0 max(12px,env(safe-area-inset-bottom)); background:linear-gradient(180deg,rgba(0,20,40,0) 0%,rgba(0,20,40,.62) 28%,rgba(0,14,30,.9) 100%); backdrop-filter:blur(14px); border-top:1px solid rgba(125,211,252,.18); border-top-left-radius:26px; border-top-right-radius:26px; opacity:0; transform:translateY(20px); transition:opacity .38s,transform .38s; }
+    #dock-shell.visible { opacity:1; transform:translateY(0); }
+    #carousel { display:flex; align-items:center; overflow-x:auto; scroll-snap-type:x mandatory; scroll-behavior:smooth; scrollbar-width:none; padding:28px calc(50vw - (var(--dock-slot)/2)) 10px; gap:0; }
+    #carousel::-webkit-scrollbar { display:none; }
+    .dock-item { flex:0 0 var(--dock-slot); display:flex; flex-direction:column; align-items:center; gap:7px; scroll-snap-align:center; scroll-snap-stop:always; background:none; border:none; color:var(--cream); cursor:pointer; transform-origin:center center; will-change:transform,opacity; }
+    .dock-circle { width:56px; height:56px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:rgba(253,246,246,.09); border:1.5px solid rgba(125,211,252,.32); box-shadow:0 8px 18px rgba(0,10,24,.32); }
+    .dock-circle svg { width:23px; height:23px; stroke:var(--cream); }
+    .dock-label { font-size:11.5px; font-weight:600; color:rgba(253,246,246,.78); white-space:nowrap; }
+    .dock-item.selected .dock-circle { background:rgba(197,0,26,.24); border:2.5px solid var(--red); box-shadow:0 0 0 4px rgba(197,0,26,.2),0 0 20px rgba(197,0,26,.52); }
+    .dock-item.selected .dock-label { color:#fff; font-weight:750; }
+    #dock-hint { text-align:center; font-size:10px; letter-spacing:.05em; color:rgba(253,246,246,.52); }
+
+    /* Services Drawer */
+    #services-sheet { position:fixed; left:0; right:0; bottom:0; z-index:50; max-height:76dvh; background:rgba(0,24,48,.96); border-top:2px solid var(--red); border-top-left-radius:24px; border-top-right-radius:24px; padding:16px 20px max(26px,env(safe-area-inset-bottom)); transform:translateY(105%); transition:transform .28s; overflow-y:auto; }
+    #services-sheet.open { transform:translateY(0); }
+    .sheet-handle { width:38px; height:4px; border-radius:99px; background:rgba(253,246,246,.25); margin:0 auto 12px; }
+    .sheet-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+    .sheet-close { background:rgba(253,246,246,.12); border:none; color:var(--cream); width:30px; height:30px; border-radius:50%; font-size:18px; cursor:pointer; }
+    .service-item { padding:12px 13px; border-radius:13px; background:rgba(253,246,246,.06); border:1px solid rgba(253,246,246,.12); margin-bottom:9px; }
+    .service-item h3 { font-size:13px; font-weight:650; margin-bottom:3px; display:flex; align-items:center; gap:7px; }
+    .service-item h3::before { content:""; width:6px; height:6px; border-radius:2px; background:var(--red); }
+    .service-item p { font-size:12px; line-height:1.45; color:rgba(253,246,246,.72); }
+  </style>
+</head>
+<body>
+  <div id="ambient-bg"></div>
+  <video id="camera-video" autoplay playsinline muted></video>
+  <canvas id="three-canvas"></canvas>
+
+  <div id="splash">
+    <img class="splash-logo" src="./assets/equilayer-icon_reverse-cream_transparent.svg" alt="Equilayer" />
+    <img class="splash-wordmark" src="./assets/equilayer-logo_reverse-cream_transparent.svg" alt="Equilayer" />
+    <div class="splash-sub">Option M · Reactor Ring Array</div>
+    <p class="splash-desc">Counter-rotating frosted glass conduit rings, volumetric holographic projection cone, and pulsing synaptic arcs.</p>
+    <button class="btn-primary" id="btn-launch">Launch Reactor AR</button>
+  </div>
+
+  <div id="hud-top">
+    <div class="switcher">
+      <a href="./option-a.html">A</a><a href="./option-b.html">B</a><a href="./option-c.html">C</a>
+      <a href="./option-d.html">D</a><a href="./option-e.html">E</a><a href="./option-f.html">F</a>
+      <a href="./option-g.html">G</a><a href="./option-h.html">H</a><a href="./option-i.html">I</a>
+      <a href="./option-j.html">J</a><a href="./option-k.html">K</a><a href="./option-l.html">L</a><a class="active" href="./option-m.html">M</a>
+    </div>
+    <button class="hud-btn" id="recenter-btn">Reset</button>
+  </div>
+
+  <div id="ai-bar-wrap">
+    <div id="ai-reply"></div>
+    <form class="ai-form" id="ai-form">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8L20 10.7l-5.8 1.9L12 18.4l-1.9-5.8L4 10.7l6.1-1.9z"/></svg>
+      <input id="ai-input" type="text" placeholder="Ask Equilayer AI (e.g. Salesforce, SAP, book)..." autocomplete="off" />
+      <button class="ai-send" type="submit" aria-label="Ask">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+      </button>
+    </form>
+  </div>
+
+  <div id="dock-shell">
+    <div id="carousel"></div>
+    <div id="dock-hint">Swipe to select · Tap center icon to open</div>
+  </div>
+
+  <div id="services-sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header"><h2>Services Quick Highlights</h2><button class="sheet-close" id="sheet-close">×</button></div>
+    <div id="service-list"></div>
+  </div>
+
+  <script type="module">
+    import * as THREE from "three";
+    const CFG = window.EQUILAYER_CONFIG;
+
+    // ─── EASY TECH BADGE SIZE ADJUSTMENT ───
+    const BADGE_SCALE_W = 1.06; // Width of each orbiting tech badge in 3D space
+    const BADGE_SCALE_H = 0.26; // Height of each orbiting tech badge (keep ~1:4 ratio)
+
+    // Smart instant Q&A
+    const aiReply = document.getElementById("ai-reply");
+    const aiInput = document.getElementById("ai-input");
+    function answerQuery(q) {
+      const s = q.toLowerCase();
+      if (/salesforce|crm|apex|lwc/.test(s)) return `Equilayer specializes in <b>Salesforce Implementation, Customization, Integrations, Industry Clouds &amp; Support</b>. <a href="${CFG.bookingUrl}" target="_blank">Book a consult ↗</a>`;
+      if (/sap|erp/.test(s)) return `We align <b>SAP</b> enterprise workflows with cloud apps and clean API integrations. <a href="mailto:${CFG.email}">Email our team ↗</a>`;
+      if (/servicenow|itsm|ticket/.test(s)) return `We support <b>ServiceNow</b> workflow automation, ITSM setup &amp; cross-platform connectors. <a href="${CFG.bookingUrl}" target="_blank">Discuss scope ↗</a>`;
+      if (/web|app|mobile|react|full.?stack/.test(s)) return `We build responsive <b>Full-Stack Web &amp; Mobile Apps</b> engineered for reliability and clean UX. <a href="${CFG.websiteUrl}" target="_blank">View site ↗</a>`;
+      if (/book|call|meet|price|cost|quote|contact/.test(s)) return `Reach us at <b>${CFG.email}</b> or <a href="${CFG.bookingUrl}" target="_blank">schedule a consultation here ↗</a>.`;
+      if (/where|locat|city|india|surat/.test(s)) return `Equilayer Technologies is based in <b>${CFG.location}</b>, working with global clients remotely.`;
+      return `We deliver <b>Salesforce, ServiceNow, SAP, Web &amp; App Engineering</b>. Ask about any platform or <a href="${CFG.bookingUrl}" target="_blank">book a quick intro call ↗</a>.`;
+    }
+    document.getElementById("ai-form").addEventListener("submit", e => {
+      e.preventDefault();
+      const q = aiInput.value.trim();
+      if (!q) return;
+      aiReply.innerHTML = answerQuery(q);
+      aiReply.classList.add("show");
+      aiInput.value = "";
+    });
+
+    // Services Drawer + Dock Carousel (v3 exact equalized spacing)
+    const SVG_ICONS = {
+      phone:'<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>',
+      calendar:'<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+      linkedin:'<path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect x="2" y="9" width="4" height="12"/><circle cx="4" cy="4" r="2"/>',
+      layers:'<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
+      mail:'<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 6l-10 7L2 6"/>',
+      star:'<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>'
+    };
+    const PATH_ICONS = {
+      cloud:["M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"],
+      code:["M16 18l6-6-6-6","M8 6l-6 6 6 6","M14 4l-4 16"],
+      nodes:["M12 5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z","M5 15a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z","M19 15a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z","M10.5 9.2L6.5 15.6","M13.5 9.2l4 6.4","M7.5 17.5h9"],
+      cube:["M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"],
+      smartphone:["M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z","M12 18h.01"],
+      star:["M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"]
+    };
+
+    const sList = document.getElementById("service-list");
+    CFG.services.forEach(s => { const el=document.createElement("div"); el.className="service-item"; el.innerHTML=`<h3>${s.title}</h3><p>${s.desc}</p>`; sList.appendChild(el); });
+    const sheet = document.getElementById("services-sheet");
+    document.getElementById("sheet-close").addEventListener("click", () => sheet.classList.remove("open"));
+    function exec(item) {
+      const a = item.action || "";
+      if (a==="services") return sheet.classList.add("open");
+      if (a==="book") return window.open(CFG.bookingUrl,"_blank","noopener");
+      if (a==="linkedin") return window.open(CFG.linkedinUrl,"_blank","noopener");
+      if (a==="website") return window.open(CFG.websiteUrl,"_blank","noopener");
+      if (a==="email") return location.href=`mailto:${CFG.email}`;
+      if (a==="call") return CFG.whatsappNumber ? window.open(`https://wa.me/${CFG.whatsappNumber}`,"_blank") : (CFG.phoneNumber ? location.href=`tel:${CFG.phoneNumber}` : location.href=`mailto:${CFG.email}`);
+    }
+
+    const items = CFG.dockItems || [{label:"Email",icon:"mail",action:"email"},{label:"Call",icon:"phone",action:"call"},{label:"Book",icon:"calendar",action:"book",defaultCenter:true},{label:"LinkedIn",icon:"linkedin",action:"linkedin"},{label:"Services",icon:"layers",action:"services"}];
+    const SLOT=84, BASE_C=56, GAP=16;
+    const carousel = document.getElementById("carousel");
+    const dockEls = [];
+    items.forEach((it, idx) => {
+      const b = document.createElement("button"); b.type="button"; b.className="dock-item";
+      b.innerHTML=`<div class="dock-circle"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${SVG_ICONS[it.icon]||SVG_ICONS.star}</svg></div><span class="dock-label">${it.label}</span>`;
+      b.addEventListener("click", () => idx===selectedIndex ? exec(it) : scrollTo(idx,true));
+      carousel.appendChild(b); dockEls.push(b);
+    });
+    let selectedIndex = Math.max(0, items.findIndex(x=>x.defaultCenter));
+    const scrollTo = (i, sm=true) => { const el=dockEls[i]; if(el) carousel.scrollTo({left:el.offsetLeft-(carousel.clientWidth/2)+(el.offsetWidth/2),behavior:sm?"smooth":"auto"}); };
+    const scAt = d => Math.max(0.52, 1.14 - 0.62 * Math.tanh(d * 0.62));
+    function updDock() {
+      const cc = carousel.scrollLeft + carousel.clientWidth/2;
+      const scs = []; let ci=0, cd=1e9;
+      dockEls.forEach((el,i)=>{ const dp=(el.offsetLeft+el.offsetWidth/2)-cc; scs.push(scAt(Math.abs(dp)/SLOT)); if(Math.abs(dp)<cd){cd=Math.abs(dp);ci=i;} });
+      const sx=new Array(dockEls.length).fill(0);
+      for(let i=ci+1;i<dockEls.length;i++){ sx[i]=((i-1-ci)*SLOT+sx[i-1]+BASE_C*scs[i-1]/2+GAP+BASE_C*scs[i]/2)-(i-ci)*SLOT; }
+      for(let i=ci-1;i>=0;i--){ sx[i]=((i+1-ci)*SLOT+sx[i+1]-BASE_C*scs[i+1]/2-GAP-BASE_C*scs[i]/2)-(i-ci)*SLOT; }
+      dockEls.forEach((el,i)=>{ const d=Math.abs((el.offsetLeft+el.offsetWidth/2)-cc)/SLOT; el.style.transform=`translate(${sx[i].toFixed(1)}px,${-Math.max(0,7-Math.min(d,1.2)*6).toFixed(1)}px) scale(${scs[i].toFixed(3)})`; el.style.opacity=Math.max(.42,1-Math.min(d,3)*.2).toFixed(2); el.classList.toggle("selected",i===ci); });
+      selectedIndex=ci;
+    }
+    carousel.addEventListener("scroll", ()=>requestAnimationFrame(updDock), {passive:true});
+
+    function badgeSprite(t) {
+      const c=document.createElement("canvas"); c.width=440; c.height=108; const ctx=c.getContext("2d");
+      ctx.font='700 38px -apple-system,Segoe UI,Inter,sans-serif';
+      const iw=38, gap=14, px=28, tw=ctx.measureText(t.label).width, pw=Math.min(428,px*2+iw+gap+tw), ph=78, x=(440-pw)/2, y=(108-ph)/2;
+      ctx.beginPath(); ctx.roundRect(x,y,pw,ph,ph/2); ctx.fillStyle="rgba(0,26,52,0.88)"; ctx.fill();
+      ctx.lineWidth=3.2; ctx.strokeStyle="rgba(186,230,253,0.78)"; ctx.stroke();
+      ctx.save(); ctx.translate(x+px,54-iw/2); ctx.scale(iw/24,iw/24); ctx.strokeStyle="#fff"; ctx.lineWidth=2.1; ctx.lineCap="round"; ctx.lineJoin="round";
+      (PATH_ICONS[t.icon]||PATH_ICONS.star).forEach(d=>ctx.stroke(new Path2D(d))); ctx.restore();
+      ctx.fillStyle="#fff"; ctx.textBaseline="middle"; ctx.fillText(t.label,x+px+iw+gap,55);
+      const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));
+      sp.scale.set(BADGE_SCALE_W,BADGE_SCALE_H,1); sp.userData={tech:t}; return sp;
+    }
+
+    function createReactorRing(radius, tubeRadius, notchCount, notchColor) {
+      const grp = new THREE.Group();
+      // Frosted translucent beveled glass conduit ring
+      const glassRing = new THREE.Mesh(
+        new THREE.TorusGeometry(radius, tubeRadius, 18, 96),
+        new THREE.MeshPhysicalMaterial({
+          color: 0xbae6fd,
+          metalness: 0.15,
+          roughness: 0.12,
+          transparent: true,
+          opacity: 0.24,
+          clearcoat: 1.0,
+          depthWrite: false
+        })
+      );
+      grp.add(glassRing);
+
+      // Etched glowing circuit notch dashes riding along the conduit
+      const notchVerts = [];
+      for (let i=0; i<notchCount; i++) {
+        const a0 = (i/notchCount)*Math.PI*2;
+        const a1 = a0 + (Math.PI*2/notchCount)*0.55;
+        const rr = radius + tubeRadius*0.95;
+        notchVerts.push(Math.cos(a0)*rr, Math.sin(a0)*rr, 0, Math.cos(a1)*rr, Math.sin(a1)*rr, 0);
+        const rr2 = radius - tubeRadius*0.95;
+        notchVerts.push(Math.cos(a0)*rr2, Math.sin(a0)*rr2, 0, Math.cos(a1)*rr2, Math.sin(a1)*rr2, 0);
+      }
+      const nGeo = new THREE.BufferGeometry();
+      nGeo.setAttribute("position", new THREE.Float32BufferAttribute(notchVerts, 3));
+      grp.add(new THREE.LineSegments(nGeo, new THREE.LineBasicMaterial({ color:notchColor, transparent:true, opacity:0.8, blending:THREE.AdditiveBlending, depthWrite:false })));
+
+      // Crisp inner energy wire
+      grp.add(new THREE.Mesh(
+        new THREE.TorusGeometry(radius, 0.008, 8, 96),
+        new THREE.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:0.65, blending:THREE.AdditiveBlending, depthWrite:false })
+      ));
+      return grp;
+    }
+
+    function createLogo() {
+      const g=new THREE.Group();
+      const lPts=[[22.63,45.01],[22.63,54.73],[22.63,59.90],[22.63,75.00],[22.63,84.54],[22.63,89.89],[60.00,105.00],[97.37,89.89],[97.37,74.99],[60.01,90.09],[37.54,81.02],[37.54,65.93],[60.00,74.99],[97.37,59.90],[97.37,45.00],[60.01,60.09]];
+      const uPts=[[22.63,15.01],[22.63,29.90],[60.00,45.00],[97.37,29.90],[97.37,15.00],[60.01,30.10]];
+      const shp=pts=>{const s=new THREE.Shape(); pts.forEach(([x,y],i)=>i?s.lineTo((x-60)*0.018,-(y-60)*0.018):s.moveTo((x-60)*0.018,-(y-60)*0.018)); s.closePath(); return s;};
+      const ext={depth:.22,bevelEnabled:true,bevelThickness:.03,bevelSize:.02,bevelSegments:4};
+      const lg=new THREE.ExtrudeGeometry(shp(lPts),ext); lg.translate(0,0,-ext.depth/2);
+      const ug=new THREE.ExtrudeGeometry(shp(uPts),ext); ug.translate(0,0,-ext.depth/2);
+      g.add(new THREE.Mesh(lg,new THREE.MeshPhysicalMaterial({color:"#0A4B88",metalness:.62,roughness:.2,clearcoat:.9})));
+      g.add(new THREE.Mesh(ug,new THREE.MeshPhysicalMaterial({color:"#D60A24",metalness:.46,roughness:.18,clearcoat:.92})));
+      const em=new THREE.LineBasicMaterial({color:0xfdf6f6,transparent:true,opacity:.6});
+      g.add(new THREE.LineSegments(new THREE.EdgesGeometry(lg,28),em),new THREE.LineSegments(new THREE.EdgesGeometry(ug,28),em));
+      return g;
+    }
+
+    const canvas=document.getElementById("three-canvas");
+    const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+    const scene=new THREE.Scene();
+    const camera=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,.1,100);
+    scene.add(new THREE.AmbientLight(0xfdf6f6,1.5));
+    const kl=new THREE.DirectionalLight(0xffffff,2.3); kl.position.set(3,5,5); scene.add(kl);
+    const rl=new THREE.DirectionalLight(0x7dd3fc,1.5); rl.position.set(-4,2,-2); scene.add(rl);
+
+    const gyroG=new THREE.Group(); scene.add(gyroG);
+    const root=new THREE.Group(); gyroG.add(root);
+    const logo=createLogo(); logo.scale.setScalar(0.84); root.add(logo);
+
+    // 1. Core Neural Sphere
+    const nodeCount=36, R=1.32, pts=[];
+    const nodePos=new Float32Array(nodeCount*3);
+    for(let i=0;i<nodeCount;i++){
+      const phi=Math.acos(1-2*(i+0.5)/nodeCount);
+      const theta=Math.PI*(1+Math.sqrt(5))*i;
+      const v=new THREE.Vector3(R*Math.sin(phi)*Math.cos(theta),R*Math.cos(phi),R*Math.sin(phi)*Math.sin(theta));
+      pts.push(v); nodePos[i*3]=v.x; nodePos[i*3+1]=v.y; nodePos[i*3+2]=v.z;
+    }
+    const lineVerts=[];
+    for(let i=0;i<nodeCount;i++) for(let j=i+1;j<nodeCount;j++) if(pts[i].distanceTo(pts[j])<0.94){ lineVerts.push(pts[i].x,pts[i].y,pts[i].z,pts[j].x,pts[j].y,pts[j].z); }
+    const meshNet=new THREE.Group();
+    const nGeo=new THREE.BufferGeometry(); nGeo.setAttribute("position",new THREE.BufferAttribute(nodePos,3));
+    meshNet.add(new THREE.Points(nGeo,new THREE.PointsMaterial({color:0xbae6fd,size:0.055,transparent:true,opacity:0.88,blending:THREE.AdditiveBlending,depthWrite:false})));
+    const lGeo=new THREE.BufferGeometry(); lGeo.setAttribute("position",new THREE.Float32BufferAttribute(lineVerts,3));
+    meshNet.add(new THREE.LineSegments(lGeo,new THREE.LineBasicMaterial({color:0x7dd3fc,transparent:true,opacity:0.26,blending:THREE.AdditiveBlending})));
+    root.add(meshNet);
+
+    // 2. Double Counter-Rotating Beveled Frosted Glass Reactor Rings
+    const reactorA = createReactorRing(1.66, 0.055, 18, 0x38bdf8);
+    reactorA.rotation.set(0.58, 0.25, 0.22);
+    const reactorB = createReactorRing(1.88, 0.048, 22, 0xff2a4b);
+    reactorB.rotation.set(-0.62, -0.35, -0.45);
+    root.add(reactorA, reactorB);
+
+    // 3. Glowing Concentric AR Base Ring + Volumetric Projection Cone
+    const baseGroup = new THREE.Group();
+    baseGroup.position.set(0, -1.78, 0);
+    const baseRingOuter = new THREE.Mesh(
+      new THREE.RingGeometry(0.95, 1.05, 64),
+      new THREE.MeshBasicMaterial({ color:0x38bdf8, side:THREE.DoubleSide, transparent:true, opacity:0.62, blending:THREE.AdditiveBlending, depthWrite:false })
+    );
+    baseRingOuter.rotation.x = -Math.PI/2;
+    const baseRingInner = new THREE.Mesh(
+      new THREE.RingGeometry(0.52, 0.60, 48),
+      new THREE.MeshBasicMaterial({ color:0xff2a4b, side:THREE.DoubleSide, transparent:true, opacity:0.55, blending:THREE.AdditiveBlending, depthWrite:false })
+    );
+    baseRingInner.rotation.x = -Math.PI/2;
+    const baseCore = new THREE.Mesh(
+      new THREE.CircleGeometry(0.38, 32),
+      new THREE.MeshBasicMaterial({ color:0x7dd3fc, side:THREE.DoubleSide, transparent:true, opacity:0.28, blending:THREE.AdditiveBlending, depthWrite:false })
+    );
+    baseCore.rotation.x = -Math.PI/2;
+
+    // Volumetric projection rays rising upward from base to logo core
+    const rayCount = 18;
+    const rayVerts = [];
+    for (let i=0; i<rayCount; i++) {
+      const a = (i/rayCount)*Math.PI*2;
+      rayVerts.push(Math.cos(a)*0.92, 0, Math.sin(a)*0.92, Math.cos(a)*0.22, 1.25, Math.sin(a)*0.22);
+    }
+    const rayGeo = new THREE.BufferGeometry();
+    rayGeo.setAttribute("position", new THREE.Float32BufferAttribute(rayVerts, 3));
+    const projRays = new THREE.LineSegments(rayGeo, new THREE.LineBasicMaterial({ color:0x7dd3fc, transparent:true, opacity:0.24, blending:THREE.AdditiveBlending, depthWrite:false }));
+    baseGroup.add(baseRingOuter, baseRingInner, baseCore, projRays);
+    root.add(baseGroup);
+
+    // 4. Tech Badges + Dynamic Pulsing Synaptic Lightning Arc
+    const techList=CFG.techOrbit||[{label:"Salesforce",icon:"cloud",desc:"CRM"},{label:"Web Dev",icon:"code",desc:"Web"},{label:"ServiceNow",icon:"nodes",desc:"ITSM"},{label:"SAP",icon:"cube",desc:"ERP"},{label:"App Dev",icon:"smartphone",desc:"Apps"}];
+    const badges = techList.map((t,i) => {
+      const sp = badgeSprite(t);
+      sp.userData.ang = (i/techList.length)*Math.PI*2;
+      sp.userData.r = 1.84;
+      sp.userData.y = (i%2===0 ? 0.56 : -0.46);
+      meshNet.add(sp);
+      return sp;
+    });
+
+    const arcSegs = 9;
+    const makeArc = (hex) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(arcSegs*3), 3));
+      const ln = new THREE.Line(g, new THREE.LineBasicMaterial({ color:hex, transparent:true, opacity:0.85, blending:THREE.AdditiveBlending, depthWrite:false }));
+      meshNet.add(ln);
+      return ln;
+    };
+    const arcCyan = makeArc(0x7dd3fc);
+    const arcRed = makeArc(0xff4d6d);
+    let lastJitter = 0;
+
+    function updateLightning(line, targetPos, seedOffset) {
+      const pos = line.geometry.attributes.position;
+      const start = new THREE.Vector3(0, (seedOffset>0?0.2:-0.2), 0);
+      for (let i=0; i<arcSegs; i++) {
+        const f = i/(arcSegs-1);
+        const x = THREE.MathUtils.lerp(start.x, targetPos.x, f);
+        const y = THREE.MathUtils.lerp(start.y, targetPos.y, f);
+        const z = THREE.MathUtils.lerp(start.z, targetPos.z, f);
+        const j = (i===0 || i===arcSegs-1) ? 0 : 0.14;
+        pos.setXYZ(i, x+(Math.random()-0.5)*j, y+(Math.random()-0.5)*j, z+(Math.random()-0.5)*j);
+      }
+      pos.needsUpdate = true;
+    }
+
+    function layout(){
+      renderer.setSize(innerWidth,innerHeight); camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+      const narrow=innerWidth/innerHeight<0.65;
+      camera.position.set(0,0.08,narrow?6.9:5.7);
+      root.position.set(0,narrow?0.80:0.68,0);
+      root.scale.setScalar(narrow?0.80:0.88);
+      scrollTo(selectedIndex,false); updDock();
+    }
+    addEventListener("resize",layout);
+
+    let rX=0,rY=0,vX=0,vY=0,gX=0,gY=0,bg=null,bb=null,drag=false,lx=0,ly=0,md=0;
+    const rc=new THREE.Raycaster(), pt=new THREE.Vector2();
+    canvas.addEventListener("pointerdown",e=>{drag=true;lx=e.clientX;ly=e.clientY;md=0;vX=vY=0;});
+    addEventListener("pointermove",e=>{if(!drag)return; const dx=e.clientX-lx,dy=e.clientY-ly; md+=Math.hypot(dx,dy); lx=e.clientX; ly=e.clientY; rY+=dx*.011; rX+=dy*.011; vY=dx*.008; vX=dy*.008;});
+    addEventListener("pointerup",e=>{if(!drag)return; drag=false; if(md<8){ pt.x=e.clientX/innerWidth*2-1; pt.y=-e.clientY/innerHeight*2+1; rc.setFromCamera(pt,camera); const h=rc.intersectObjects(badges,false); if(h.length){ aiReply.innerHTML=`<b>${h[0].object.userData.tech.label}:</b> ${h[0].object.userData.tech.desc}`; aiReply.classList.add("show"); }}});
+    document.getElementById("recenter-btn").addEventListener("click",()=>{rX=rY=vX=vY=0;bg=bb=null;gX=gY=0;scrollTo(Math.max(0,items.findIndex(x=>x.defaultCenter)),true);});
+
+    const clk=new THREE.Clock();
+    const tmpV = new THREE.Vector3();
+    function anim(){
+      requestAnimationFrame(anim); const t=clk.getElapsedTime();
+      if(!drag){ rY+=vY+0.0022; rX+=vX; vY*=0.92; vX*=0.92; }
+      root.rotation.y+=(rY-root.rotation.y)*0.14; root.rotation.x+=(rX-root.rotation.x)*0.14;
+      gyroG.rotation.y+=(gY-gyroG.rotation.y)*0.12; gyroG.rotation.x+=(gX-gyroG.rotation.x)*0.12;
+      meshNet.rotation.y = t*0.13;
+
+      // Counter-rotate beveled glass reactor rings
+      reactorA.rotation.z = t * 0.24;
+      reactorA.rotation.y = 0.25 + Math.sin(t*0.3)*0.18;
+      reactorB.rotation.z = -t * 0.19;
+      reactorB.rotation.x = -0.62 + Math.cos(t*0.26)*0.16;
+
+      // Rotate projection cone rays and pulse base glow
+      projRays.rotation.y = t * 0.28;
+      baseCore.material.opacity = 0.22 + Math.sin(t*2.4)*0.10;
+
+      // Update orbiting badges and find closest front-most badge
+      let frontBadge = badges[0], maxZ = -1e9;
+      badges.forEach(sp => {
+        const a = sp.userData.ang + t * 0.15;
+        sp.position.set(Math.cos(a)*sp.userData.r, sp.userData.y*Math.sin(a+0.4), Math.sin(a)*sp.userData.r);
+        sp.getWorldPosition(tmpV);
+        if (tmpV.z > maxZ) { maxZ = tmpV.z; frontBadge = sp; }
+      });
+
+      // Fire jittering synaptic lightning arcs toward the front-most badge
+      if (t - lastJitter > 0.085) {
+        lastJitter = t;
+        updateLightning(arcCyan, frontBadge.position, 1);
+        updateLightning(arcRed, badges[(badges.indexOf(frontBadge)+2)%badges.length].position, -1);
+      }
+      arcCyan.material.opacity = 0.45 + Math.sin(t*6.5)*0.35;
+      arcRed.material.opacity  = 0.35 + Math.cos(t*5.2)*0.28;
+
+      renderer.render(scene,camera);
+    }
+
+    document.getElementById("btn-launch").addEventListener("click", async()=>{
+      document.getElementById("splash").classList.add("hidden");
+      document.getElementById("hud-top").classList.add("visible");
+      document.getElementById("ai-bar-wrap").classList.add("visible");
+      document.getElementById("dock-shell").classList.add("visible");
+      requestAnimationFrame(layout); anim();
+      if(typeof DeviceOrientationEvent!=="undefined" && typeof DeviceOrientationEvent.requestPermission==="function"){ try{await DeviceOrientationEvent.requestPermission();}catch(_){} }
+      addEventListener("deviceorientation",e=>{ if(e.gamma===null||e.beta===null)return; if(bg===null){bg=e.gamma;bb=e.beta;} gY=THREE.MathUtils.clamp((e.gamma-bg)/42*.35,-.35,.35); gX=THREE.MathUtils.clamp(-(e.beta-bb)/42*.25,-.25,.25); });
+      const v=document.getElementById("camera-video");
+      if(navigator.mediaDevices?.getUserMedia){ try{v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false}); await v.play(); v.classList.add("active");}catch(_){} }
+    });
+  </script>
+</body>
+</html>
